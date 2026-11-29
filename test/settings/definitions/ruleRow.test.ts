@@ -125,8 +125,8 @@ describe("ruleRowItem", () => {
 		const { tab } = setup({ ...FOLDER, dryRun: true });
 		const h = await openTab(tab);
 		const el = h.row("Folder");
-		expect(el.textContent).toContain("Notes → /out");
-		expect(el.textContent).toContain("every 15m · copy · skip · dry-run");
+		expect(el.querySelector(".hakobi-rule-summary")?.textContent).toBe("Notes → /out");
+		expect(el.querySelector(".hakobi-rule-badges")?.textContent).toBe("every 15m · copy · skip · dry-run");
 	});
 
 	it("toggle reflects model.isEnabled (absent is off) and flip calls setEnabled", async () => {
@@ -134,6 +134,7 @@ describe("ruleRowItem", () => {
 		const h = await openTab(off.tab);
 		const toggle = h.row("Memos").querySelector<HTMLElement>("[role=switch]");
 		expect(toggle?.getAttribute("aria-checked")).toBe("false");
+		expect(toggle?.getAttribute("aria-label")).toBe("Enabled on this device");
 		toggle?.click();
 		expect(off.actions.setEnabled).toHaveBeenCalledWith(IMPORT, true);
 

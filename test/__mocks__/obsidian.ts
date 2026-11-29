@@ -425,6 +425,16 @@ export function augmentEl(el: HTMLElement): HTMLElement {
 	return el;
 }
 
+// Obsidian's global createFragment(): a DocumentFragment carrying the DOM helpers.
+(globalThis as unknown as Record<string, unknown>)["createFragment"] = (
+	callback?: (el: DocumentFragment) => void,
+): DocumentFragment => {
+	const fragment = document.createDocumentFragment();
+	augmentEl(fragment as unknown as HTMLElement);
+	callback?.(fragment);
+	return fragment;
+};
+
 export function makeObsidianEl(tag = "div"): HTMLElement {
 	return augmentEl(document.createElement(tag));
 }
@@ -594,6 +604,10 @@ class ToggleComponent {
 	});
 	onChange = vi.fn((cb: (value: boolean) => void) => {
 		this._onChange = cb;
+		return this;
+	});
+	setTooltip = vi.fn((tooltip: string) => {
+		this.toggleEl.setAttribute("aria-label", tooltip);
 		return this;
 	});
 }

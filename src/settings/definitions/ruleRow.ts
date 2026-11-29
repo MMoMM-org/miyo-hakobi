@@ -42,9 +42,14 @@ export function ruleRowItem(ctx: SettingsContext, rule: Rule): SettingDefinition
 		render: (setting) => {
 			// A render row's Setting survives re-renders; drop old controls first.
 			setting.clear();
-			setting.setName(rule.name).setDesc(`${ruleSummary(rule)}\n${ruleBadges(rule).join(" · ")}`);
+			setting.setName(rule.name).setDesc(
+				createFragment((frag) => {
+					frag.createDiv({ cls: "hakobi-rule-summary", text: ruleSummary(rule) });
+					frag.createDiv({ cls: "hakobi-rule-badges", text: ruleBadges(rule).join(" · ") });
+				}),
+			);
 			setting.addToggle((t) =>
-				t.setValue(ctx.model.isEnabled(rule.id)).onChange((v) => {
+				t.setValue(ctx.model.isEnabled(rule.id)).setTooltip("Enabled on this device").onChange((v) => {
 					void ctx.model.actions.setEnabled(rule, v);
 				}),
 			);
