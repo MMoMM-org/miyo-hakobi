@@ -9,7 +9,7 @@ import { RuleStore } from "../../src/persistence/RuleStore";
 import { devVaultFiles } from "../devvault/devVaultFiles";
 import { PLUGIN_DATA } from "../devvault/seedPlan";
 import { createEmergencyCleanup, type ProcessLike } from "./emergency";
-import { cleanupDirs, createTempSession, PLUGIN_TARGET, pluginCopies, profileRegistry, sessionFiles } from "./session";
+import { assertRemovable, cleanupDirs, createTempSession, PLUGIN_TARGET, pluginCopies, profileRegistry, removableDirs, sessionFiles } from "./session";
 
 describe("sessionFiles", () => {
 	it("enables only Hakobi and writes an empty app.json", () => {
@@ -123,6 +123,43 @@ describe("cleanup", () => {
 		expect(emergency.listenerCount()).toBe(0);
 	});
 
+	it("on exit cleans up without re-raising anything", () => {
+		const { proc, listeners } = fakeProcess();
+		const removed: string[] = [];
+		const kill = vi.fn();
+		const emergency = createEmergencyCleanup(proc, (dir) => void removed.push(dir));
+		emergency.register({ kill, dirs: ["/t"] });
+		listeners.get("exit")?.(0);
+		expect(kill).toHaveBeenCalledOnce();
+		expect(removed).toEqual(["/t"]);
+		expect(proc.kill).not.toHaveBeenCalled();
+		expect(emergency.listenerCount()).toBe(0);
+	});
+
+	it("on SIGTERM cleans up and re-raises SIGTERM", () => {
+		const { proc, listeners } = fakeProcess();
+		const removed: string[] = [];
+		const emergency = createEmergencyCleanup(proc, (dir) => void removed.push(dir));
+		emergency.register({ kill: () => undefined, dirs: ["/t"] });
+		listeners.get("SIGTERM")?.("SIGTERM");
+		expect(removed).toEqual(["/t"]);
+		expect(proc.kill).toHaveBeenCalledWith(7, "SIGTERM");
+	});
+
+	it("still removes every dir when kill or a removal throws", () => {
+		const { proc, listeners } = fakeProcess();
+		const removed: string[] = [];
+		const emergency = createEmergencyCleanup(proc, (dir) => {
+			if (dir === "/a") throw new Error("busy");
+			removed.push(dir);
+		});
+		emergency.register({ kill: () => { throw new Error("gone"); }, dirs: ["/a", "/b"] });
+		emergency.register({ kill: () => undefined, dirs: ["/c"] });
+		listeners.get("SIGINT")?.("SIGINT");
+		expect(removed).toEqual(["/b", "/c"]);
+		expect(proc.kill).toHaveBeenCalledWith(7, "SIGINT");
+	});
+
 	it("installs no handlers once the session unregistered", () => {
 		const { proc, listeners } = fakeProcess();
 		const emergency = createEmergencyCleanup(proc, () => undefined);
@@ -131,5 +168,49 @@ describe("cleanup", () => {
 		unregister();
 		expect(emergency.listenerCount()).toBe(0);
 		expect(listeners.size).toBe(0);
+	});
+});
+
+describe("deletion guard", () => {
+	const tmpBase = "/var/tmp-base";
+	const root = `${tmpBase}/hakobi-live-abc123`;
+	const session = { root, vault: `${root}/Hakobi`, profile: `${root}/profile` };
+
+	it("accepts the temp root and its profile", () => {
+		expect(() => assertRemovable(root, session, tmpBase)).not.toThrow();
+		expect(() => assertRemovable(`${root}/profile`, session, tmpBase)).not.toThrow();
+		expect(removableDirs(session, false, tmpBase)).toEqual([root]);
+		expect(removableDirs(session, true, tmpBase)).toEqual([`${root}/profile`]);
+	});
+
+	it("rejects anything else inside or beside the root", () => {
+		for (const dir of [`${root}/Hakobi`, `${root}/..`, `${tmpBase}/hakobi-live-other`, tmpBase, "/"]) {
+			expect(() => assertRemovable(dir, session, tmpBase), dir).toThrow(/Refusing to delete/);
+		}
+	});
+
+	it("rejects a root that is not a hakobi-live-* folder directly under the temp dir", () => {
+		const repo = path.resolve(__dirname, "../..");
+		const roots = [repo, "/", `${tmpBase}/other-abc`, `${tmpBase}/nested/hakobi-live-abc`, "/elsewhere/hakobi-live-abc"];
+		for (const bad of roots) {
+			const s = { root: bad, vault: path.join(bad, "Hakobi"), profile: path.join(bad, "profile") };
+			expect(() => removableDirs(s, false, tmpBase), bad).toThrow(/Refusing to delete/);
+			expect(() => removableDirs(s, true, tmpBase), bad).toThrow(/Refusing to delete/);
+		}
+	});
+
+	it("accepts a real session created under the OS temp dir", async () => {
+		const pluginDir = mkdtempSync(path.join(tmpdir(), "hakobi-guard-build-"));
+		try {
+			for (const n of ["main.js", "manifest.json"]) writeFileSync(path.join(pluginDir, n), "x");
+			const real = await createTempSession({ pluginDir, empty: true });
+			try {
+				expect(removableDirs(real, false)).toEqual([real.root]);
+			} finally {
+				rmSync(real.root, { recursive: true, force: true });
+			}
+		} finally {
+			rmSync(pluginDir, { recursive: true, force: true });
+		}
 	});
 });

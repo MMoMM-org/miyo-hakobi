@@ -22,7 +22,7 @@ import { CdpClient, connectWebSocket, listTargets, pickWorkspaceTarget, showsVau
 import { configProblem, resolveLiveConfig } from "./config";
 import { createEmergencyCleanup } from "./emergency";
 import { OPEN_USAGE, parseOpenArgs } from "./openArgs";
-import { cleanupDirs, createTempSession, PLUGIN_ID } from "./session";
+import { createTempSession, PLUGIN_ID, removableDirs } from "./session";
 import { versionProblem } from "./version";
 import { waitFor } from "./wait";
 
@@ -53,19 +53,23 @@ export async function openForInspection(argv: readonly string[]): Promise<void> 
 	const log = createWriteStream(logFile);
 	let child: ChildProcess | null = null;
 	let cdp: CdpClient | null = null;
+	const dirs = removableDirs(session, options.keep);
 	const emergency = createEmergencyCleanup(process, (dir) => rmSync(dir, { recursive: true, force: true }));
 	const unregister = emergency.register({
 		kill: () => {
 			if (child && !hasExited(child)) child.kill("SIGKILL");
 		},
-		dirs: cleanupDirs(session, options.keep),
+		dirs,
 	});
 	const close = async (): Promise<void> => {
-		cdp?.close();
-		if (child) await stopProcess(child);
-		log.end();
-		for (const dir of cleanupDirs(session, options.keep)) await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-		unregister();
+		try {
+			cdp?.close();
+			if (child) await stopProcess(child);
+			log.end();
+			for (const dir of dirs) await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+		} finally {
+			unregister();
+		}
 	};
 
 	try {

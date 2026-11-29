@@ -6,7 +6,7 @@
 // Ported from obsidian-manabi's test/live/vault.ts.
 
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14,6 +14,8 @@ import { devVaultFiles, VAULT } from "../devvault/devVaultFiles";
 
 export const PLUGIN_ID = "miyo-hakobi";
 export const PROFILE = "profile";
+/** Name prefix of the temp root; the deletion guard refuses any other folder. */
+export const ROOT_PREFIX = "hakobi-live-";
 export const REQUIRED_PLUGIN_FILES = ["main.js", "manifest.json"] as const;
 export const OPTIONAL_PLUGIN_FILES = ["styles.css"] as const;
 
@@ -74,7 +76,7 @@ export interface TempSession {
 
 /** Writes the temp root; on failure nothing is left behind. */
 export async function createTempSession(options: { pluginDir: string; empty: boolean; tmpRoot?: string }): Promise<TempSession> {
-	const root = await realpath(await mkdtemp(path.join(options.tmpRoot ?? tmpdir(), "hakobi-live-")));
+	const root = await realpath(await mkdtemp(path.join(options.tmpRoot ?? tmpdir(), ROOT_PREFIX)));
 	const at = (rel: string): string => path.join(root, ...rel.split("/"));
 	try {
 		const copies = pluginCopies(options.pluginDir, root, existsSync);
@@ -98,4 +100,24 @@ export async function createTempSession(options: { pluginDir: string; empty: boo
 /** What to delete afterwards: the profile always, the whole root unless `keep`. */
 export function cleanupDirs(session: TempSession, keep: boolean): string[] {
 	return keep ? [session.profile] : [session.root];
+}
+
+/**
+ * Defence in depth before anything is deleted: the root must be a
+ * `hakobi-live-*` folder directly under `tmpBase` (the real OS temp dir),
+ * and `dir` must be that root or its profile. Throws otherwise.
+ */
+export function assertRemovable(dir: string, session: TempSession, tmpBase: string): void {
+	const root = path.resolve(session.root);
+	const target = path.resolve(dir);
+	const rootOk = path.basename(root).startsWith(ROOT_PREFIX) && path.dirname(root) === path.resolve(tmpBase);
+	const dirOk = target === root || target === path.join(root, PROFILE);
+	if (!rootOk || !dirOk) throw new Error(`Refusing to delete ${target}: not a ${ROOT_PREFIX}* temp folder (or its ${PROFILE}/) directly under ${tmpBase}`);
+}
+
+/** {@link cleanupDirs}, each checked by {@link assertRemovable} against the real OS temp dir. */
+export function removableDirs(session: TempSession, keep: boolean, tmpBase: string = realpathSync(tmpdir())): string[] {
+	const dirs = cleanupDirs(session, keep);
+	for (const dir of dirs) assertRemovable(dir, session, tmpBase);
+	return dirs;
 }
