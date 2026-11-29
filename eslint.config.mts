@@ -34,6 +34,7 @@ export default defineConfig(
 		"test/__mocks__/**",
 		"test/**/*.test.ts",
 		"test/**/helpers.ts",
+		"test/**/harness.ts",
 		"test/live/_helpers/**",
 		"test/fixtures/**",
 		"test/*/.obsidian/**",

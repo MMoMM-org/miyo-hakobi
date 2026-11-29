@@ -17,6 +17,18 @@
  */
 
 import { vi } from "vitest";
+import { SettingsHost, type DefinitionItem } from "./obsidianSettings";
+
+// Declarative settings renderer (Obsidian 1.13): see obsidianSettings.ts.
+export {
+	openSettingTab,
+	openSettingPage,
+	settingsBack,
+	searchIndex,
+	SettingsHost,
+	type DefinitionItem,
+	type ControlDefinition,
+} from "./obsidianSettings";
 
 // --- Core types ---
 
@@ -151,7 +163,7 @@ export class Plugin extends Component {
 	}
 
 	loadData = vi.fn(async () => ({}));
-	saveData = vi.fn(async () => {});
+	saveData = vi.fn(async (_data?: unknown) => {});
 	addRibbonIcon = vi.fn(() => document.createElement("div"));
 	addStatusBarItem = vi.fn(() => augmentEl(document.createElement("div")));
 	addCommand = vi.fn();
@@ -176,9 +188,11 @@ export class Plugin extends Component {
 export class Modal {
 	app: App;
 	contentEl: HTMLElement;
+	titleEl: HTMLElement;
 	constructor(app: App) {
 		this.app = app;
 		this.contentEl = augmentEl(document.createElement("div"));
+		this.titleEl = augmentEl(document.createElement("div"));
 	}
 	open = vi.fn(() => {
 		this.onOpen();
@@ -240,15 +254,22 @@ export class Notice {
 }
 
 export class Setting {
-	settingEl = document.createElement("div");
+	settingEl = augmentEl(document.createElement("div"));
 	nameEl = document.createElement("div");
 	descEl = augmentEl(document.createElement("div"));
+	// Controls live in controlEl like in Obsidian; Setting.clear() empties only this element.
+	controlEl = augmentEl(document.createElement("div"));
 	private _containerEl: HTMLElement;
 
 	constructor(containerEl: HTMLElement) {
 		this._containerEl = containerEl;
+		this.settingEl.classList.add("setting-item");
+		this.nameEl.classList.add("setting-item-name");
+		this.descEl.classList.add("setting-item-description");
+		this.controlEl.classList.add("setting-item-control");
 		this.settingEl.appendChild(this.nameEl);
 		this.settingEl.appendChild(this.descEl);
+		this.settingEl.appendChild(this.controlEl);
 		this._containerEl.appendChild(this.settingEl);
 	}
 
@@ -257,8 +278,36 @@ export class Setting {
 		this.settingEl.setAttribute("data-setting-name", name);
 		return this;
 	});
-	setDesc = vi.fn((desc: string) => {
-		this.descEl.textContent = desc;
+	setDesc = vi.fn((desc: string | DocumentFragment) => {
+		if (typeof desc === "string") this.descEl.textContent = desc;
+		else {
+			this.descEl.textContent = "";
+			this.descEl.appendChild(desc);
+		}
+		return this;
+	});
+	/** Empties the control element only (as Obsidian does); the row element and its other children stay. */
+	clear(): this {
+		this.controlEl.empty();
+		return this;
+	}
+	setDisabled(disabled: boolean): this {
+		this.settingEl.classList.toggle("is-disabled", disabled);
+		for (const el of Array.from(this.controlEl.querySelectorAll("input, select, button, textarea"))) {
+			(el as HTMLInputElement).disabled = disabled;
+		}
+		return this;
+	}
+	/** Inline validation message (the row's error element); empty clears it. */
+	setError(message: string): this {
+		let el = this.settingEl.querySelector<HTMLElement>(".setting-item-error");
+		el ??= this.settingEl.createDiv({ cls: "setting-item-error" });
+		el.textContent = message;
+		return this;
+	}
+	addExtraButton = vi.fn((cb: (button: ExtraButtonComponent) => void) => {
+		const button = new ExtraButtonComponent(this.controlEl);
+		cb(button);
 		return this;
 	});
 	setHeading = vi.fn(() => {
@@ -267,32 +316,32 @@ export class Setting {
 	});
 	addText = vi.fn((cb: (text: TextComponent) => void) => {
 		const text = new TextComponent();
-		this.settingEl.appendChild(text.inputEl);
+		this.controlEl.appendChild(text.inputEl);
 		cb(text);
 		return this;
 	});
 	addToggle = vi.fn((cb: (toggle: ToggleComponent) => void) => {
 		const toggle = new ToggleComponent();
-		this.settingEl.appendChild(toggle.toggleEl);
+		this.controlEl.appendChild(toggle.toggleEl);
 		cb(toggle);
 		return this;
 	});
 	addDropdown = vi.fn((cb: (dropdown: DropdownComponent) => void) => {
 		const dropdown = new DropdownComponent();
-		this.settingEl.appendChild(dropdown.selectEl);
+		this.controlEl.appendChild(dropdown.selectEl);
 		cb(dropdown);
 		return this;
 	});
 	addButton = vi.fn((cb: (button: ButtonComponent) => void) => {
 		const button = new ButtonComponent();
-		this.settingEl.appendChild(button.buttonEl);
+		this.controlEl.appendChild(button.buttonEl);
 		cb(button);
 		return this;
 	});
 }
 
 // Extend HTMLElement with Obsidian-specific DOM helpers used by setting tabs.
-function augmentEl(el: HTMLElement): HTMLElement {
+export function augmentEl(el: HTMLElement): HTMLElement {
 	const any = el as unknown as Record<string, unknown>;
 
 	any["createEl"] = (
@@ -359,20 +408,120 @@ function augmentEl(el: HTMLElement): HTMLElement {
 	return el;
 }
 
-function makeObsidianEl(tag = "div"): HTMLElement {
+export function makeObsidianEl(tag = "div"): HTMLElement {
 	return augmentEl(document.createElement(tag));
 }
 
 export class PluginSettingTab {
 	app: App;
 	plugin: Plugin;
+	icon = "settings";
 	containerEl = makeObsidianEl("div");
+	settingItems: DefinitionItem[] = [];
+	/** Test-only: the renderer state behind update() / hide() / openSettingTab(). */
+	_host = new SettingsHost(this);
 	constructor(app: App, plugin: Plugin) {
 		this.app = app;
 		this.plugin = plugin;
 	}
+	getSettingDefinitions(): DefinitionItem[] {
+		return [];
+	}
+	update(): void {
+		this.settingItems = this.getSettingDefinitions();
+		this._host.rerender();
+	}
+	refreshDomState(): void {
+		this._host.refresh();
+	}
+	getControlValue(key: string): unknown {
+		return this._settings()[key];
+	}
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		const settings = this._settings();
+		settings[key] = value;
+		await this.plugin.saveData(settings);
+	}
 	display() {}
-	hide() {}
+	hide() {
+		this._host.close();
+	}
+	// Like PluginSettingTab: reads and mutates `plugin.settings`.
+	private _settings(): Record<string, unknown> {
+		return ((this.plugin as unknown as { settings?: Record<string, unknown> }).settings ??= {});
+	}
+}
+
+/** Group of rows under an optional heading (`.setting-group` > heading + `.setting-items`). */
+export class SettingGroup {
+	groupEl: HTMLElement;
+	listEl: HTMLElement;
+	private _headingEl?: HTMLElement;
+
+	constructor(containerEl: HTMLElement) {
+		this.groupEl = augmentEl(document.createElement("div"));
+		this.groupEl.classList.add("setting-group");
+		this.listEl = augmentEl(document.createElement("div"));
+		this.listEl.classList.add("setting-items");
+		this.groupEl.appendChild(this.listEl);
+		containerEl.appendChild(this.groupEl);
+	}
+
+	/** Created on first use and placed above the list. */
+	get headingEl(): HTMLElement {
+		if (!this._headingEl) {
+			this._headingEl = augmentEl(document.createElement("div"));
+			this._headingEl.classList.add("setting-group-heading");
+			this.groupEl.insertBefore(this._headingEl, this.listEl);
+		}
+		return this._headingEl;
+	}
+
+	setHeading(text: string): this {
+		this.headingEl.textContent = text;
+		return this;
+	}
+	addClass(cls: string): this {
+		this.groupEl.classList.add(cls);
+		return this;
+	}
+	addSetting(cb: (setting: Setting) => void): this {
+		cb(new Setting(this.listEl));
+		return this;
+	}
+	addExtraButton(cb: (button: ExtraButtonComponent) => unknown): this {
+		cb(new ExtraButtonComponent(this.headingEl));
+		return this;
+	}
+}
+
+/** Icon registrations (`addIcon(id, svg)`); inspect via `vi.mocked(addIcon).mock.calls`. */
+export const addIcon = vi.fn((_id: string, _svg: string): void => {});
+
+/** ExtraButtonComponent — a clickable icon (`extraSettingsEl`); records icon and tooltip. */
+export class ExtraButtonComponent {
+	extraSettingsEl: HTMLElement;
+	_icon = "";
+
+	constructor(containerEl: HTMLElement) {
+		this.extraSettingsEl = augmentEl(document.createElement("div"));
+		this.extraSettingsEl.classList.add("extra-setting-button", "clickable-icon");
+		containerEl.appendChild(this.extraSettingsEl);
+	}
+
+	setIcon = vi.fn((icon: string) => {
+		this._icon = icon;
+		this.extraSettingsEl.setAttribute("data-icon", icon);
+		return this;
+	});
+	setTooltip = vi.fn((text: string) => {
+		this.extraSettingsEl.setAttribute("aria-label", text);
+		return this;
+	});
+	onClick = vi.fn((cb: () => void) => {
+		this.extraSettingsEl.addEventListener("click", () => cb());
+		return this;
+	});
 }
 
 // --- UI Primitives ---
