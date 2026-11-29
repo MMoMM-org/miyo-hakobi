@@ -3,7 +3,7 @@
 // WHY this file exists:
 // Several settings flows need the same "are you sure?" step (purging the audit
 // log today, deleting a rule next). Keeping one dialog here means every caller
-// gets identical Promise semantics and styling, and the settings subtabs do not
+// gets identical Promise semantics and styling, and the settings definitions do not
 // own UI that other surfaces need. Production wiring passes it as the `confirm`
 // seam: `(msg) => new ConfirmModal(app, msg).show()`.
 

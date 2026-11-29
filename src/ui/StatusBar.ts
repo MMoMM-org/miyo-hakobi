@@ -6,7 +6,7 @@
  *   running   — one named rule is being executed right now
  *   failed    — the last attempt ended with an error
  *
- * The element responds to click → opens the General subtab of Hakobi settings.
+ * The element responds to click → opens the Hakobi settings at the top.
  * This is useful so users can quickly reconfigure a failing rule.
  *
  * Sticky-failed semantic: a failed state persists until a NEW attempt completes

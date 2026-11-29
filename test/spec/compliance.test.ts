@@ -143,8 +143,8 @@ const F_MAPPING: Record<string, readonly string[]> = {
 		"test/audit/AuditEntry.test.ts",
 		"test/audit/Rotation.test.ts",
 	],
-	// F6 — Audit-log access (button on General subtab)
-	F6: ["test/settings/subtabs/GeneralSubtab.test.ts"],
+	// F6 — Audit-log access (Audit log group in the settings tab)
+	F6: ["test/settings/definitions/auditLog.test.ts"],
 	// F7 — Command-palette commands (this file also covers it via Section 1)
 	F7: ["test/ui/CommandRegistry.test.ts"],
 	// F8 — Rule storage (hybrid)
@@ -202,13 +202,21 @@ const ADR_MAPPING: Record<string, readonly string[]> = {
 		"src/scheduler/InFlightRegistry.ts",
 		"test/scheduler/Scheduler.test.ts",
 	],
-	// ADR-10: settings UI — single tab + 3 subtabs + manifest-driven header + audit-log button
+	// ADR-10: settings UI — declarative settings tab (Obsidian 1.13) + manifest-driven
+	// header + audit-log rows + rule editor modal
 	"ADR-10": [
 		"src/settings/SettingsTab.ts",
+		"src/settings/SettingsModel.ts",
 		"src/settings/HeaderSection.ts",
-		"src/settings/subtabs/GeneralSubtab.ts",
-		"src/settings/subtabs/ImportSubtab.ts",
-		"src/settings/subtabs/ExportSubtab.ts",
+		"src/settings/buildSettingsContext.ts",
+		"src/settings/definitions/context.ts",
+		"src/settings/definitions/header.ts",
+		"src/settings/definitions/general.ts",
+		"src/settings/definitions/developer.ts",
+		"src/settings/definitions/auditLog.ts",
+		"src/settings/definitions/ruleRow.ts",
+		"src/settings/definitions/rules.ts",
+		"src/settings/editor/RuleEditorModal.ts",
 	],
 	// ADR-11: tag-rule recursion = nested-tag inclusive
 	"ADR-11": ["src/vault/VaultIo.ts", "test/vault/VaultIo.test.ts"],
@@ -504,6 +512,41 @@ describe("spec compliance — T4.7 final sweep", () => {
 					`${adrKey} references ${rel} but the file does not exist`,
 				).toBe(true);
 			}
+		});
+	});
+
+	// ------------------------------------------------------------------
+	// Spec 003 — the imperative subtab UI is gone (PRD/F4)
+	// ------------------------------------------------------------------
+	describe("spec 003 — no subtab remnants", () => {
+		const REMOVED_CLASSES = [
+			"hakobi-tab",
+			"hakobi-tab-bar",
+			"hakobi-tab-strip",
+			"hakobi-settings-body",
+			"hakobi-rule-row",
+			"hakobi-rule-identity",
+			"hakobi-rule-name",
+			"hakobi-toggle",
+			"hakobi-rule-editor-inline",
+			"hakobi-section-label",
+			"hakobi-empty-state",
+		] as const;
+
+		it("src/settings/subtabs/ no longer exists", () => {
+			expect(fileExists("src/settings/subtabs")).toBe(false);
+		});
+
+		it.each(REMOVED_CLASSES)("no src file or CSS rule references .%s", (cls) => {
+			const re = new RegExp(`${cls}(?![\\w-])`);
+			const offenders = listSrcFiles(repoPath("src")).filter((f) =>
+				re.test(fs.readFileSync(f, "utf8")),
+			);
+			expect(offenders, `src files still reference ${cls}`).toEqual([]);
+			expect(
+				re.test(fs.readFileSync(repoPath("styles.css"), "utf8")),
+				`styles.css still references ${cls}`,
+			).toBe(false);
 		});
 	});
 

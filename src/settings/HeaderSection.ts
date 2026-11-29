@@ -1,5 +1,5 @@
 /**
- * HeaderSection — persistent header rendered above the subtab row in the SettingsTab.
+ * HeaderSection — persistent header rendered as the first row of the SettingsTab.
  *
  * Why this file exists: the header surfaces plugin identity (name, version, author,
  * documentation link) sourced directly from manifest.json plus the Hakobi hanko

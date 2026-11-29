@@ -1,7 +1,6 @@
 // WHY this file exists:
 // The "Developer" group holds the debug-logging toggle. Its description copy is
-// fixed by spec 002 and shared with the legacy GeneralSubtab until Phase 3
-// removes it, so the string lives here once (single source of truth).
+// fixed by spec 002; the string lives here once (single source of truth).
 
 import type { SettingDefinitionGroup } from "obsidian";
 import type { SettingsContext } from "./context";

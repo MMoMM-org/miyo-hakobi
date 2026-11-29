@@ -1,7 +1,7 @@
 // WHY this file exists:
 // The audit log group holds the two log actions (show, purge). Behaviour and
-// notice texts match the former GeneralSubtab flows; the logic is injected via
-// SettingsContext so it is testable without the plugin.
+// notice texts are unchanged from the former imperative UI; the logic is injected
+// via SettingsContext so it is testable without the plugin.
 
 import type { SettingDefinition, SettingDefinitionGroup } from "obsidian";
 import type { SettingsContext } from "./context";

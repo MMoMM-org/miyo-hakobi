@@ -1,8 +1,8 @@
-// ExportRuleEditor — inline settings editor for ExportRule variants.
+// ExportRuleEditor — settings editor form for ExportRule variants.
 //
-// WHY this file exists: renders the inline form for creating and editing
+// WHY this file exists: renders the form for creating and editing
 // ExportFolderRule, ExportTagRule, and ExportNoteRule entries inside the
-// ExportSubtab. The source-type radio (folder | tag | note) swaps out the
+// RuleEditorModal. The source-type radio (folder | tag | note) swaps out the
 // picker subsection, but never destroys the rest of the form — so the user's
 // destination path, everyMinutes, action, onCollision, dryRun values are
 // preserved when toggling source type. flattenOnTarget is visible for folder

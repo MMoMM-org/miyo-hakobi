@@ -1,5 +1,5 @@
 /**
- * Tests for HeaderSection — the manifest-driven header above the settings subtab row.
+ * Tests for HeaderSection — the manifest-driven header as the first row of the settings tab.
  *
  * Covers: name, version, author link, GitHub repo link, no funding links,
  * inlined hanko image (no runtime resolver), curated tagline, and the
