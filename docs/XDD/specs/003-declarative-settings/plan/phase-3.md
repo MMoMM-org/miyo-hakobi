@@ -94,7 +94,7 @@ This phase replaces the imperative tab with the declarative one, wires it in `ma
      - No subtab code or CSS remains. `[ref: PRD/F4]`
      - The traceability map is truthful. `[ref: SDD/ADR-10]`
 
-- [ ] **T3.4 End-to-end settings tests and compatibility** `[activity: test-strategy]`
+- [x] **T3.4 End-to-end settings tests and compatibility** `[activity: test-strategy]`
 
   1. Prime: `[ref: SDD/Acceptance Criteria]`, `[ref: SDD/Quality Requirements]`, the PRD feature list F1-F9.
   2. Test (`test/settings/settings.e2e.test.ts`, NEW; real `main.ts` onload with the mock host and fixture data):
