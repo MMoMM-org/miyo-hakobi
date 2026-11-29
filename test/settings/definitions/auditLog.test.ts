@@ -11,12 +11,12 @@ import { openTab } from "../harness";
 
 const PATH = "/vault/.obsidian/plugins/miyo-hakobi/audit-2026-11.ndjson";
 
-function makeCtx(over: { present?: boolean; open?: () => Promise<void>; confirm?: boolean } = {}) {
+function makeCtx(over: { present?: boolean; open?: () => Promise<void>; confirm?: boolean; purge?: () => Promise<void> } = {}) {
 	const audit = {
 		filePresent: vi.fn(() => Promise.resolve(over.present ?? true)),
 		currentMonthPath: vi.fn(() => PATH),
 		openInDefaultApp: vi.fn(over.open ?? (() => Promise.resolve())),
-		purgeAll: vi.fn(() => Promise.resolve()),
+		purgeAll: vi.fn(over.purge ?? (() => Promise.resolve())),
 	};
 	const notices = { transient: vi.fn() };
 	const confirm = vi.fn((_message: string, _label?: string) => Promise.resolve(over.confirm ?? true));
@@ -99,6 +99,23 @@ describe("auditLogGroup", () => {
 		expect(confirm).toHaveBeenCalledWith("Purge all audit log entries? This cannot be undone.");
 		expect(audit.purgeAll).toHaveBeenCalledOnce();
 		expect(notices.transient).toHaveBeenCalledWith("Audit log purged");
+	});
+
+	it("reports the reason and skips the success notice when purging fails", async () => {
+		const { ctx, notices } = makeCtx({ purge: () => Promise.reject(new Error("disk locked")) });
+		const h = await open(ctx);
+		button(h.row("Purge audit log")).click();
+		await h.flush();
+		expect(notices.transient).toHaveBeenCalledWith("Couldn't purge audit log: disk locked");
+		expect(notices.transient).not.toHaveBeenCalledWith("Audit log purged");
+	});
+
+	it("formats a non-Error purge rejection with String()", async () => {
+		const { ctx, notices } = makeCtx({ purge: () => Promise.reject("boom") });
+		const h = await open(ctx);
+		button(h.row("Purge audit log")).click();
+		await h.flush();
+		expect(notices.transient).toHaveBeenCalledWith("Couldn't purge audit log: boom");
 	});
 
 	it("does not purge when declined", async () => {

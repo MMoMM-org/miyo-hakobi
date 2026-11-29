@@ -23,7 +23,13 @@ async function showAuditLog(ctx: SettingsContext): Promise<void> {
 async function purgeAuditLog(ctx: SettingsContext): Promise<void> {
 	const confirmed = await ctx.confirm("Purge all audit log entries? This cannot be undone.");
 	if (!confirmed) return;
-	await ctx.audit.purgeAll();
+	try {
+		await ctx.audit.purgeAll();
+	} catch (err) {
+		const reason = err instanceof Error ? err.message : String(err);
+		ctx.notices.transient(`Couldn't purge audit log: ${reason}`);
+		return;
+	}
 	ctx.notices.transient("Audit log purged");
 }
 
