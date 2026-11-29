@@ -73,15 +73,19 @@ function testManifest(): never {
   return { id: "miyo-hakobi", dir: ".obsidian/plugins/miyo-hakobi" } as never;
 }
 
-async function loadPlugin(): Promise<void> {
+async function loadPlugin(
+  manifest: { id: string; dir?: string } = { id: "miyo-hakobi", dir: ".obsidian/plugins/miyo-hakobi" },
+  configDir = ".obsidian",
+): Promise<void> {
   const { default: HakobiPlugin } = await import("../src/main");
   const app = new App();
+  (app.vault as unknown as Record<string, unknown>)["configDir"] = configDir;
   // Real Obsidian resolves vault-relative paths against the same base path.
   (app.vault.adapter as unknown as Record<string, unknown>)["getFullPath"] = vi.fn(
     (rel: string) => `${VAULT}/${rel}`,
   );
   const plugin = new HakobiPlugin(app, testManifest()) as InstanceType<typeof HakobiPlugin> & Plugin;
-  Object.assign(plugin.manifest, { id: "miyo-hakobi", dir: ".obsidian/plugins/miyo-hakobi" });
+  Object.assign(plugin.manifest, manifest);
   await plugin.onload();
 }
 
@@ -132,5 +136,23 @@ describe("HakobiPlugin scope wiring (#20)", () => {
       deps.pluginDir,
     );
     expect(ok.ok).toBe(true);
+  });
+});
+
+describe("HakobiPlugin plugin dir fallback", () => {
+  beforeEach(() => {
+    for (const k of Object.keys(captured)) delete captured[k];
+  });
+
+  it("derives the plugin dir from vault.configDir when manifest.dir is missing", async () => {
+    await loadPlugin({ id: "miyo-hakobi", dir: undefined }, ".obsidian-custom");
+    for (const name of ["ImportRuleEditor", "ExportRuleEditor"]) {
+      expect(captured[name]?.["pluginDir"]).toBe(`${VAULT}/.obsidian-custom/plugins/miyo-hakobi`);
+    }
+  });
+
+  it("does not fall back to a hard-coded .obsidian dir when configDir differs", async () => {
+    await loadPlugin({ id: "miyo-hakobi", dir: undefined }, ".obsidian-custom");
+    expect(captured["ImportRuleEditor"]?.["pluginDir"]).not.toContain("/.obsidian/");
   });
 });

@@ -1,9 +1,9 @@
-import { globalIgnores } from "eslint/config";
+import { defineConfig, globalIgnores } from "eslint/config";
 import obsidianmd from "eslint-plugin-obsidianmd";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-export default tseslint.config(
+export default defineConfig(
 	{
 		languageOptions: {
 			globals: {
@@ -36,7 +36,6 @@ export default tseslint.config(
 		"test/**/helpers.ts",
 		"test/live/_helpers/**",
 		"test/fixtures/**",
-		// eslint-disable-next-line obsidianmd/hardcoded-config-path -- glob pattern for test fixtures; Vault#configDir is unavailable at lint time
 		"test/*/.obsidian/**",
 		"claude-docker-home/**",
 	]),
