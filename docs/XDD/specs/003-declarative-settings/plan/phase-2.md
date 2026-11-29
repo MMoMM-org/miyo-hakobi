@@ -90,6 +90,7 @@ This phase builds every section of the new tab as tested, standalone builders, p
      - Show flow: file present → `openInDefaultApp(path)`; absent → notice "No audit log entries yet"; open throws → notice "Couldn't open audit log: {reason} — file is at: {path}".
      - Purge flow: confirmed → `purgeAll` + notice "Audit log purged"; declined → no purge.
      - Both render callbacks return `undefined`; aliases per the table.
+     - The purge button is styled destructive (`setDestructive()`, i.e. the `mod-warning` class). This closes a coverage gap found in the T1.1 review.
   3. Implement: `definitions/auditLog.ts` (render rows using `addButton`).
   4. Validate: tests pass; lint clean.
   5. Success: the audit log actions behave exactly as today. `[ref: PRD/F4]`

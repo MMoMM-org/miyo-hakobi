@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Foundations"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 1
 ---
@@ -34,7 +34,7 @@ phase: 1
 
 This phase builds the leaf modules and the test infrastructure that the model and builders in Phase 2 depend on. No user-visible change.
 
-- [ ] **T1.1 Obsidian types and minimum version** `[activity: build-platform]`
+- [x] **T1.1 Obsidian types and minimum version** `[activity: build-platform]`
 
   1. Prime: `package.json` (`peerDependencies.obsidian`), `manifest.json`, `versions.json`, `version-bump.mjs` `[ref: SDD/Architecture Decisions; ADR-9]` `[ref: SDD/Deployment View]`
   2. Test:
