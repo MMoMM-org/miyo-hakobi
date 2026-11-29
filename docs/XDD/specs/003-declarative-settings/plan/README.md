@@ -1,6 +1,6 @@
 ---
 title: "Declarative settings: searchable, native settings tab (Kokoro ADR-032)"
-status: draft
+status: approved
 version: "1.0"
 ---
 
