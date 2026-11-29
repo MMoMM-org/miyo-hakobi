@@ -9,6 +9,12 @@
   `Plugin`). Nothing runs it: `npm run build` checks `src/` only and vitest does
   not typecheck. Do not treat new errors there as a gate without a baseline.
 
+## Dev vault (#34, adopted from obsidian-manabi)
+- esbuild (`esbuild.config.mjs`) copies main.js/styles.css/dev-stamped manifest into `test/Hakobi/.obsidian/plugins/miyo-hakobi/` on every dev AND prod build when `test/Hakobi/.obsidian` exists (no env gate), and keeps a `.hotreload` marker (Hot Reload only watches folders with `.git`/`.hotreload`). Copy, never symlink. `stampDevManifest` lives in `esbuild.shared.mjs` (unit-tested).
+- CI/release: `.obsidian` is committed so the deploy also runs there, but it writes gitignored files only; release assets are the explicit `build/*` list in `.releaserc.json`.
+- `npm run vault:seed [-- --dry-run|--force]` (vite-node 3.2.4, code in `test/devvault/`): fixtures, `test/Hakobi-sources/{import,export}` (gitignored), sample rules in `data.json` only when missing. `device.json` not seeded; enable rules once per device.
+- Host caveat: `node_modules` installed in the container has only `@esbuild/linux-*`; a macOS host shell needs its own `npm install` before building there.
+
 ## Release (semantic-release)
 - commit-analyzer + release-notes-generator use the `conventionalcommits` preset (needs `conventional-changelog-conventionalcommits` dev dep). The default `angular` preset ignores `type!:` headers, so the run reports success and cuts no release.
 - `releaseRules: [{ breaking: true, release: "minor" }]` holds breaking changes at minor while Hakobi is 0.x. **Remove it at 1.0.0** so that `!` produces a major release again.
