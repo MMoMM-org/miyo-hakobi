@@ -31,7 +31,11 @@ function makeDeps(overrides?: Partial<ExportRuleEditorDeps>): ExportRuleEditorDe
 		ruleStore: {
 			add: vi.fn(async (rule: Rule) => [rule]),
 			update: vi.fn(async (_id: RuleId, _partial: Partial<ExportRule>) => []),
+			getById: vi.fn((id: RuleId) =>
+				[FOLDER_RULE, TAG_RULE, NOTE_RULE].find((r) => r.id === id),
+			),
 		},
+		notices: { transient: vi.fn() },
 		deviceStore: {
 			setEnabled: vi.fn(async () => {}),
 			markCreatedHere: vi.fn(async () => {}),
@@ -737,5 +741,16 @@ describe("ExportRuleEditor", () => {
 
 		expect(nameInputAfter.value, "name input preserves value after source-type round-trip").toBe("My export");
 		expect(destInputAfter.value, "destination input preserves value after source-type round-trip").toBe("/exports/foo");
+	});
+
+	it("edit of a rule that still exists updates it and shows no notice", async () => {
+		const onDone = vi.fn();
+		new ExportRuleEditor(deps).renderForEdit(container, FOLDER_RULE, onDone);
+		findButton(container, "Save")!.click();
+		await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+		expect(deps.notices.transient).not.toHaveBeenCalled();
+		expect(deps.ruleStore.update).toHaveBeenCalledTimes(1);
+		expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: FOLDER_RULE.id }));
 	});
 });

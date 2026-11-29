@@ -57,8 +57,10 @@ export class RuleEditorModal extends Modal {
 	}
 
 	onOpen(): void {
-		const editing = this.rule !== undefined;
-		this.titleEl.textContent = `${editing ? "Edit" : "New"} ${this.direction} rule`;
+		// An existing rule's own direction wins over the `direction` argument,
+		// so "Edit" can never render the create form of the other editor.
+		const direction = this.rule?.direction ?? this.direction;
+		this.titleEl.textContent = `${this.rule !== undefined ? "Edit" : "New"} ${direction} rule`;
 		this.contentEl.empty();
 
 		const onDone = (rule: Rule | undefined): void => {
@@ -66,16 +68,14 @@ export class RuleEditorModal extends Modal {
 			this.close();
 		};
 
-		if (this.direction === "import") {
-			if (this.rule !== undefined && this.rule.direction === "import") {
-				this.editors.importEditor.renderForEdit(this.contentEl, this.rule, onDone);
-			} else {
-				this.editors.importEditor.renderForCreate(this.contentEl, onDone);
-			}
-		} else if (this.rule !== undefined && this.rule.direction === "export") {
-			this.editors.exportEditor.renderForEdit(this.contentEl, this.rule, onDone);
+		const rule = this.rule;
+		if (rule === undefined) {
+			const editor = direction === "import" ? this.editors.importEditor : this.editors.exportEditor;
+			editor.renderForCreate(this.contentEl, onDone);
+		} else if (rule.direction === "import") {
+			this.editors.importEditor.renderForEdit(this.contentEl, rule, onDone);
 		} else {
-			this.editors.exportEditor.renderForCreate(this.contentEl, onDone);
+			this.editors.exportEditor.renderForEdit(this.contentEl, rule, onDone);
 		}
 	}
 

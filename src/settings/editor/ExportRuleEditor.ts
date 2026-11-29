@@ -32,10 +32,10 @@ export interface ExportRuleEditorDeps {
 		add(rule: Rule): Promise<Rule[]>;
 		update(id: RuleId, partial: Partial<ExportRule>): Promise<Rule[]>;
 		/** Used to detect a rule deleted elsewhere (e.g. another device) mid-edit. */
-		getById?(id: RuleId): Rule | undefined;
+		getById(id: RuleId): Rule | undefined;
 	};
 	/** Notice sink for the missing-rule guard. */
-	notices?: { transient(message: string): void };
+	notices: { transient(message: string): void };
 	deviceStore: {
 		setEnabled(ruleId: RuleId, enabled: boolean): Promise<void>;
 		markCreatedHere(ruleId: RuleId): Promise<void>;
@@ -488,11 +488,8 @@ export class ExportRuleEditor {
 
 					if (existing !== undefined) {
 						// Guard against a rule deleted while the editor was open.
-						if (
-							this.deps.ruleStore.getById !== undefined &&
-							this.deps.ruleStore.getById(existing.id) === undefined
-						) {
-							this.deps.notices?.transient("This rule no longer exists");
+						if (this.deps.ruleStore.getById(existing.id) === undefined) {
+							this.deps.notices.transient("This rule no longer exists");
 							onDone(undefined);
 							return;
 						}

@@ -37,7 +37,9 @@ function makeDeps(overrides: Partial<ImportRuleEditorDeps> = {}): ImportRuleEdit
 		ruleStore: {
 			add: vi.fn(async (r) => [r]),
 			update: vi.fn(async () => []),
+			getById: vi.fn((id: RuleId) => (id === EXISTING_RULE.id ? EXISTING_RULE : undefined)),
 		},
+		notices: { transient: vi.fn() },
 		deviceStore: {
 			markCreatedHere: vi.fn(async () => {}),
 			setEnabled: vi.fn(async () => {}),
@@ -553,5 +555,16 @@ describe("ImportRuleEditor", () => {
 		expect(missingDeps.ruleStore.update).not.toHaveBeenCalled();
 		expect(missingDeps.ruleStore.add).not.toHaveBeenCalled();
 		expect(onDone).toHaveBeenCalledWith(undefined);
+	});
+
+	it("edit of a rule that still exists updates it and shows no notice", async () => {
+		const onDone = vi.fn();
+		new ImportRuleEditor(deps).renderForEdit(container, EXISTING_RULE, onDone);
+		container.querySelector<HTMLButtonElement>('button[data-action="save"]')!.click();
+		await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+		expect(deps.notices.transient).not.toHaveBeenCalled();
+		expect(deps.ruleStore.update).toHaveBeenCalledTimes(1);
+		expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: EXISTING_RULE.id }));
 	});
 });

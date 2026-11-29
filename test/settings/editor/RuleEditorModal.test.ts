@@ -102,6 +102,19 @@ describe("RuleEditorModal", () => {
 		expect(settle).toHaveBeenCalledTimes(1);
 		expect(settle).toHaveBeenCalledWith(undefined);
 		importEditor.done!(IMPORT_RULE);
+		await expect(p).resolves.toBeUndefined();
+		expect(settle).toHaveBeenCalledTimes(1);
+	});
+
+	it("edit derives the editor from rule.direction, never the create form, on a mismatching direction", () => {
+		const { app, editors, importEditor, exportEditor } = setup();
+		const modal = new RuleEditorModal(app, "export", editors, IMPORT_RULE);
+		void modal.show();
+		expect(importEditor.renderForEdit).toHaveBeenCalledWith(modal.contentEl, IMPORT_RULE, expect.any(Function));
+		expect(importEditor.renderForCreate).not.toHaveBeenCalled();
+		expect(exportEditor.renderForCreate).not.toHaveBeenCalled();
+		expect(exportEditor.renderForEdit).not.toHaveBeenCalled();
+		expect(modal.titleEl.textContent).toBe("Edit import rule");
 	});
 
 	it("static open() returns the promise", async () => {
