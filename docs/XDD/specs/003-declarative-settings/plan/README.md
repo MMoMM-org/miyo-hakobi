@@ -77,6 +77,10 @@ When implementation requires changes from the specification:
 
 **Recorded deviations / review overrides**
 - 2026-11-29 T1.5: code review asked to pass only inner SVG content to `addIcon`. Rejected: `obsidian.d.ts` 1.14.4 documents `addIcon` with a complete `<svg …>` element. The dev-vault visual check at release time (T3.5) confirms rendering.
+- 2026-11-29 T2.6: page `aliases` are passed through a widened type (`SettingDefinitionPage & { aliases }`), because the 1.14.4 d.ts declares no aliases on pages. Whether Obsidian search reads them is unverified; check it in the T3.5 manual smoke test. Page names and descriptions still contain "import" and "export".
+- 2026-11-29 T2.6: the delete confirmation text is unified for both directions to "Delete rule '{name}'? This cannot be undone." (button "Delete"). Export previously said `Delete export rule "{name}"? …`.
+- 2026-11-29 T2.6: the could-have status warning is implemented: a page entry shows a warning marker when any of its rules is disabled on this device.
+- 2026-11-29 T2.1: notices are finer-grained than the SDD error table: "Couldn't save settings", "Saved, but couldn't reschedule rule '{name}'", "Deleted, but couldn't unschedule rule '{name}'", "Couldn't run rule '{name}'", and "Couldn't refresh settings".
 - 2026-11-29 T1.4: the `key` field is omitted from ControlKey entries; the record key carries the name (spec review: acceptable, single source of truth).
 
 ## Metadata Reference
@@ -148,7 +152,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 > **Tracking Principle**: Track logical units that produce verifiable outcomes. The TDD cycle is the method, not separate tracked items.
 
 - [x] [Phase 1: Foundations](phase-1.md)
-- [ ] [Phase 2: Settings model and definition builders](phase-2.md)
+- [x] [Phase 2: Settings model and definition builders](phase-2.md)
 - [ ] [Phase 3: Tab, wiring and removal of the subtabs](phase-3.md)
 - [ ] [Phase 4: Documentation, spec amendments and final validation](phase-4.md)
 

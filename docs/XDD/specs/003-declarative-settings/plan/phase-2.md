@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Settings model and definition builders"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 2
 ---
@@ -114,7 +114,7 @@ This phase builds every section of the new tab as tested, standalone builders, p
   4. Validate: tests pass; lint clean.
   5. Success: every per-rule action from today is reachable from the row. `[ref: PRD/F5]`
 
-- [ ] **T2.6 Rules group, pages and lists** `[activity: frontend-ui]`
+- [x] **T2.6 Rules group, pages and lists** `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/Implementation Examples/Example: Rules page with list, add, delete (traced)]`; the empty-state copy from `ImportSubtab`/`ExportSubtab`.
   2. Test (`test/settings/definitions/rules.test.ts`, NEW):
@@ -130,7 +130,7 @@ This phase builds every section of the new tab as tested, standalone builders, p
      - The rules pages list, add and delete per business rules 3, 4 and 6. `[ref: PRD/F5]`
      - The counts are current after navigating back. `[ref: PRD/F5]`
 
-- [ ] **T2.7 Rule editor modal and editor alignment** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T2.7 Rule editor modal and editor alignment** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `ImportRuleEditor.ts` (revalidate L160-207, error block), `ExportRuleEditor.ts` (`buildCandidate` L151-203), `[ref: SDD/ADR-5]`, `[ref: SDD/Runtime View/Error Handling]`.
   2. Test:
@@ -147,7 +147,7 @@ This phase builds every section of the new tab as tested, standalone builders, p
      - One editor form for add and edit, with the same error display for both directions. `[ref: PRD/F6]`
      - The edge case of a rule deleted on another device is handled. `[ref: PRD/Edge Cases]`
 
-- [ ] **T2.8 Phase validation** `[activity: validate]`
+- [x] **T2.8 Phase validation** `[activity: validate]`
 
   - Run `npm run build && npm test && npm run lint`.
   - Every builder is pure (no I/O in builders).
