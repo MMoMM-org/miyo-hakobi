@@ -22,11 +22,19 @@
 - Lifecycle cleanup: assert plugin cleanup with `plugin._runCleanup()`.
 
 ## Test vault (`test/Hakobi/`)
-- Open this folder as a vault in Obsidian for live manual testing.
-- Hot-reload (pjeby/hot-reload v0.3.0) is preinstalled — `npm run dev` keeps
-  the plugin live-reloading on rebuild.
+- Open this folder as a vault in Obsidian (macOS host) for live manual testing.
+- Every `npm run dev` / `npm run build` COPIES the plugin into
+  `.obsidian/plugins/miyo-hakobi/` and keeps a `.hotreload` marker there;
+  pjeby/hot-reload (preinstalled) reloads it. Never symlink.
+- `npm run vault:seed [-- --dry-run|--force]` writes fixtures, sample
+  import/export dirs (`test/Hakobi-sources/`, gitignored) and sample rules.
+  `data.json` is only ever written when missing.
 - Do NOT edit `.obsidian/` contents by hand; hot-reload manages them.
+- Seed code lives in `test/devvault/` (not `test/live/`, whose config aliases
+  the obsidian mock).
 
 ## Live tests
-- See `docs/live-testing.md` (when present) for vault-backed test setup.
+- See `docs/live-testing.md` for vault-backed test setup and `npm run live:open`.
+- `live:open` (throw-away real Obsidian, macOS host only) lives in `test/obsidian/`;
+  only its pure parts are unit-tested.
 - Live tests live under `test/live/` and run via `npm run test:live`.

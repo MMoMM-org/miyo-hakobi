@@ -1,0 +1,15 @@
+{
+	"extends": "./tsconfig.test.json",
+	"compilerOptions": {
+		"allowJs": true,
+		"checkJs": true,
+		"noEmit": true
+	},
+	"include": [
+		"scripts/**/*.ts",
+		"test/devvault/**/*.ts",
+		"test/obsidian/**/*.ts",
+		"test/build/**/*.ts",
+		"esbuild.shared.mjs"
+	]
+}
