@@ -3,7 +3,7 @@
 // a per-device enable toggle and Edit / Run now / Run dry-run buttons. The
 // summary and badge formatting are pure so they are testable without a DOM.
 
-import type { SettingDefinitionItem } from "obsidian";
+import type { SettingDefinition } from "obsidian";
 import { assertNever, type Rule } from "../../domain/rule";
 import type { SettingsContext } from "./context";
 
@@ -34,7 +34,7 @@ export function ruleBadges(rule: Rule): string[] {
 	return badges;
 }
 
-export function ruleRowItem(ctx: SettingsContext, rule: Rule): SettingDefinitionItem {
+export function ruleRowItem(ctx: SettingsContext, rule: Rule): SettingDefinition {
 	return {
 		name: rule.name,
 		searchable: false,
