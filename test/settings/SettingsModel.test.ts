@@ -167,4 +167,76 @@ describe("SettingsModel", () => {
 		expect(deps.notices.transient).toHaveBeenCalledWith("Couldn't run rule 'Imp': nope");
 		expect(onChange).not.toHaveBeenCalled();
 	});
+
+	it("overlapping refreshes: stale one skips assignment and onChange", async () => {
+		const { model, deps, onChange } = setup();
+		await model.load();
+		let releaseFirst: (v: Record<RuleId, boolean>) => void = () => {};
+		deps.deviceStore.enablementSnapshot
+			.mockImplementationOnce(() => new Promise((r) => (releaseFirst = r)))
+			.mockResolvedValueOnce({ e1: true } as Record<RuleId, boolean>);
+		const first = model.refresh();
+		const second = model.refresh();
+		await second;
+		releaseFirst({ i1: true } as Record<RuleId, boolean>);
+		await first;
+		expect(model.isEnabled("e1" as RuleId)).toBe(true);
+		expect(model.isEnabled("i1" as RuleId)).toBe(false);
+		expect(onChange).toHaveBeenCalledTimes(1);
+	});
+
+	it("rejected refresh after a mutation is reported, not thrown", async () => {
+		const { model, deps } = setup();
+		await model.load();
+		deps.deviceStore.enablementSnapshot.mockRejectedValueOnce(new Error("io"));
+		await expect(model.actions.setEnabled(imp, true)).resolves.toBeUndefined();
+		expect(deps.notices.transient).toHaveBeenCalledWith("Couldn't refresh settings: io");
+		expect(errSpy).toHaveBeenCalled();
+	});
+
+	it("throwing onChange after a mutation is reported, not thrown", async () => {
+		const { model, deps } = setup();
+		await model.load();
+		model.onChange = () => {
+			throw new Error("ui");
+		};
+		await expect(model.actions.afterEditorSave(undefined)).resolves.toBeUndefined();
+		expect(deps.notices.transient).toHaveBeenCalledWith("Couldn't refresh settings: ui");
+	});
+
+	it("load and refresh reject to the caller when a dep rejects", async () => {
+		const { model, deps } = setup();
+		deps.deviceStore.enablementSnapshot.mockRejectedValueOnce(new Error("x"));
+		await expect(model.load()).rejects.toThrow("x");
+		deps.deviceStore.enablementSnapshot.mockRejectedValueOnce(new Error("y"));
+		await expect(model.refresh()).rejects.toThrow("y");
+	});
+
+	it("setEnabled: scheduler failure after successful write gets reschedule notice and refreshes", async () => {
+		const { model, deps, onChange } = setup();
+		await model.load();
+		deps.scheduler.onRuleChanged.mockRejectedValueOnce(new Error("timer"));
+		await model.actions.setEnabled(imp, true);
+		expect(deps.notices.transient).toHaveBeenCalledWith("Saved, but couldn't reschedule rule 'Imp': timer");
+		expect(onChange).toHaveBeenCalledTimes(1);
+	});
+
+	it("afterEditorSave: scheduler failure gets reschedule notice", async () => {
+		const { model, deps, onChange } = setup();
+		await model.load();
+		deps.scheduler.onRuleChanged.mockRejectedValueOnce(new Error("timer"));
+		await model.actions.afterEditorSave(imp);
+		expect(deps.notices.transient).toHaveBeenCalledWith("Saved, but couldn't reschedule rule 'Imp': timer");
+		expect(onChange).toHaveBeenCalledTimes(1);
+	});
+
+	it("refresh picks up a changed global settings object", async () => {
+		const { model, deps, gs } = setup();
+		await model.load();
+		const next = { debugLogging: true } as unknown as GlobalSettings;
+		deps.getGlobalSettings = () => next;
+		await model.refresh();
+		expect(model.globalSettings).toBe(next);
+		expect(model.globalSettings).not.toBe(gs);
+	});
 });

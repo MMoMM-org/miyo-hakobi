@@ -29,15 +29,19 @@ export interface SettingsModelDeps {
 	getGlobalSettings: () => GlobalSettings;
 }
 
+const SAVE_FAILED = "Couldn't save settings";
+
 export class SettingsModel {
 	/** Set by the settings tab to `() => tab.update()`. */
 	onChange: () => void = () => {};
 
 	private globals: GlobalSettings;
+	private readSeq = 0;
 	private ruleList: readonly Rule[] = [];
 	private enablement: Readonly<Record<RuleId, boolean>> = {};
 
 	constructor(private readonly deps: SettingsModelDeps) {
+		// Read eagerly so the getter is valid even before load().
 		this.globals = deps.getGlobalSettings();
 	}
 
@@ -50,8 +54,7 @@ export class SettingsModel {
 	}
 
 	async refresh(): Promise<void> {
-		await this.readSnapshot();
-		this.onChange();
+		if (await this.readSnapshot()) this.onChange();
 	}
 
 	rules(direction: "import" | "export"): readonly Rule[] {
@@ -64,54 +67,74 @@ export class SettingsModel {
 	}
 
 	readonly actions = {
-		setEnabled: (rule: Rule, enabled: boolean): Promise<void> =>
-			this.mutate(async () => {
-				await this.deps.deviceStore.setEnabled(rule.id, enabled);
-				await this.deps.scheduler.onRuleChanged(rule);
-			}),
+		setEnabled: async (rule: Rule, enabled: boolean): Promise<void> => {
+			const saved = await this.attempt(
+				() => this.deps.deviceStore.setEnabled(rule.id, enabled),
+				SAVE_FAILED,
+			);
+			if (saved) await this.reschedule(() => this.deps.scheduler.onRuleChanged(rule), rule);
+			await this.refreshQuietly();
+		},
 
-		deleteRule: (rule: Rule): Promise<void> =>
-			this.mutate(async () => {
+		deleteRule: async (rule: Rule): Promise<void> => {
+			const saved = await this.attempt(async () => {
 				await this.deps.ruleStore.remove(rule.id);
 				await this.deps.deviceStore.removeRule(rule.id);
-				this.deps.scheduler.onRuleRemoved(rule.id);
-			}),
+			}, SAVE_FAILED);
+			if (saved) await this.reschedule(() => this.deps.scheduler.onRuleRemoved(rule.id), rule);
+			await this.refreshQuietly();
+		},
 
-		afterEditorSave: (rule: Rule | undefined): Promise<void> =>
-			this.mutate(async () => {
-				if (rule) await this.deps.scheduler.onRuleChanged(rule);
-			}),
+		afterEditorSave: async (rule: Rule | undefined): Promise<void> => {
+			if (rule) await this.reschedule(() => this.deps.scheduler.onRuleChanged(rule), rule);
+			await this.refreshQuietly();
+		},
 
 		runOnce: async (rule: Rule, dryRun: boolean): Promise<void> => {
 			const prefix = dryRun ? "Dry-running" : "Running";
 			this.deps.notices.transient(`${prefix} rule '${rule.name}'…`);
-			try {
-				await this.deps.scheduler.runOnce(rule.id, { dryRun });
-			} catch (err) {
-				this.report(err, `Couldn't run rule '${rule.name}'`);
-			}
+			await this.attempt(
+				() => this.deps.scheduler.runOnce(rule.id, { dryRun }),
+				`Couldn't run rule '${rule.name}'`,
+			);
 		},
 	};
 
-	/** Runs a write; on failure logs + notifies. Always refreshes to persisted state. */
-	private async mutate(write: () => Promise<void>): Promise<void> {
+	private reschedule(call: () => unknown, rule: Rule): Promise<boolean> {
+		return this.attempt(call, `Saved, but couldn't reschedule rule '${rule.name}'`);
+	}
+
+	/** Runs a step; on failure logs + notifies "{message}: {reason}". Returns success. */
+	private async attempt(step: () => unknown, message: string): Promise<boolean> {
 		try {
-			await write();
+			await step();
+			return true;
 		} catch (err) {
-			this.report(err, "Couldn't save settings");
+			log.error(message, err);
+			const reason = err instanceof Error ? err.message : String(err);
+			this.deps.notices.transient(`${message}: ${reason}`);
+			return false;
 		}
-		await this.refresh();
 	}
 
-	private report(err: unknown, message: string): void {
-		log.error("Settings action failed", err);
-		const reason = err instanceof Error ? err.message : String(err);
-		this.deps.notices.transient(`${message}: ${reason}`);
+	/** Actions must never reject: a failed refresh is reported instead. */
+	private async refreshQuietly(): Promise<void> {
+		await this.attempt(() => this.refresh(), "Couldn't refresh settings");
 	}
 
-	private async readSnapshot(): Promise<void> {
-		this.globals = this.deps.getGlobalSettings();
-		this.ruleList = this.deps.ruleStore.list();
-		this.enablement = await this.deps.deviceStore.enablementSnapshot();
+	/**
+	 * Reads everything into locals, then assigns together with no await between.
+	 * Returns false when a newer read started meanwhile (stale result dropped).
+	 */
+	private async readSnapshot(): Promise<boolean> {
+		const token = ++this.readSeq;
+		const globals = this.deps.getGlobalSettings();
+		const rules = this.deps.ruleStore.list();
+		const enablement = await this.deps.deviceStore.enablementSnapshot();
+		if (token !== this.readSeq) return false;
+		this.globals = globals;
+		this.ruleList = rules;
+		this.enablement = enablement;
+		return true;
 	}
 }
