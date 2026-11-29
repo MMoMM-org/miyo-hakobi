@@ -43,6 +43,7 @@ interface Setup {
 	saveGlobalSettings: ReturnType<typeof vi.fn>;
 	notices: { transient: ReturnType<typeof vi.fn> };
 	store: { globals: GlobalSettings };
+	plugin: Plugin;
 }
 
 function setup(opts: { rules?: Rule[]; throwingStores?: boolean; saveFails?: boolean } = {}): Setup {
@@ -92,7 +93,7 @@ function setup(opts: { rules?: Rule[]; throwingStores?: boolean; saveFails?: boo
 	};
 	const header = new HeaderSection({ plugin: plugin as never });
 	const tab = new HakobiSettingsTab(app as never, plugin as never, { model, ctx, header });
-	return { tab, model, ctx, saveGlobalSettings, notices, store };
+	return { tab, model, ctx, saveGlobalSettings, notices, store, plugin };
 }
 
 function defs(tab: HakobiSettingsTab): DefinitionItem[] {
@@ -155,6 +156,14 @@ describe("HakobiSettingsTab definitions", () => {
 		expect(defs(tab)).toHaveLength(8);
 	});
 
+	it("detaches model.onChange when the plugin unloads", async () => {
+		const { tab, model, plugin } = setup();
+		const update = vi.spyOn(tab, "update");
+		plugin._runCleanup();
+		await model.refresh();
+		expect(update).not.toHaveBeenCalled();
+	});
+
 	it("registers model.onChange so a model refresh updates the tab", async () => {
 		const { tab, model } = setup();
 		const update = vi.spyOn(tab, "update");
@@ -194,13 +203,45 @@ describe("HakobiSettingsTab control values", () => {
 		const onChange = vi.spyOn(model, "onChange");
 		await tab.setControlValue("perFileTimeoutSec", 30);
 		expect(saveGlobalSettings).toHaveBeenCalledWith({ ...DEFAULT_GLOBAL_SETTINGS, perFileTimeoutMs: 30_000 });
-		expect(sync).toHaveBeenCalledTimes(1);
-		expect(saveGlobalSettings.mock.invocationCallOrder[0]).toBeLessThan(sync.mock.invocationCallOrder[0] ?? 0);
+		// Synced from the live settings before building the next object, and again after the save.
+		expect(sync).toHaveBeenCalledTimes(2);
+		const saveAt = saveGlobalSettings.mock.invocationCallOrder[0] ?? 0;
+		expect(sync.mock.invocationCallOrder[0]).toBeLessThan(saveAt);
+		expect(sync.mock.invocationCallOrder[1]).toBeGreaterThan(saveAt);
 		expect(model.globalSettings.perFileTimeoutMs).toBe(30_000);
 		expect(tab.getControlValue("perFileTimeoutSec")).toBe(30);
 		// Control changes alter no structure: no re-render, so focus stays in the field (SDD).
 		expect(update).not.toHaveBeenCalled();
 		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it("two overlapping saves of different keys both survive (no lost update)", async () => {
+		const { tab, model, saveGlobalSettings, store } = setup();
+		await model.load();
+		const gates: Array<() => void> = [];
+		// Like main's wrapper: the live settings are assigned before the persist await.
+		saveGlobalSettings.mockImplementation(async (next: GlobalSettings) => {
+			store.globals = next;
+			await new Promise<void>((resolve) => gates.push(resolve));
+		});
+		const first = tab.setControlValue("auditRetentionDays", 7);
+		const second = tab.setControlValue("debugLogging", true);
+		for (const release of gates) release();
+		await Promise.all([first, second]);
+		expect(store.globals).toMatchObject({ auditRetentionDays: 7, debugLogging: true });
+		expect(model.globalSettings).toMatchObject({ auditRetentionDays: 7, debugLogging: true });
+	});
+
+	it("re-syncs the snapshot to the live settings even when the save fails", async () => {
+		const { tab, model, saveGlobalSettings, store } = setup();
+		await model.load();
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		saveGlobalSettings.mockImplementation(async (next: GlobalSettings) => {
+			store.globals = next;
+			throw new Error("disk full");
+		});
+		await tab.setControlValue("auditRetentionDays", 3);
+		expect(model.globalSettings).toBe(store.globals);
 	});
 
 	it("setControlValue converts the toggle value", async () => {

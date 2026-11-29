@@ -38,20 +38,16 @@ import { CommandRegistry } from "./ui/CommandRegistry";
 import { RulePickerModal } from "./ui/RulePickerModal";
 import { VaultFolderPickerModal } from "./ui/VaultFolderPickerModal";
 import * as Notices from "./ui/Notices";
-import { ConfirmModal } from "./ui/ConfirmModal";
 import { HeaderSection } from "./settings/HeaderSection";
 import { HakobiSettingsTab } from "./settings/SettingsTab";
 import { SettingsModel } from "./settings/SettingsModel";
+import { buildSettingsContext } from "./settings/buildSettingsContext";
 import { registerHakobiIcon } from "./settings/icon";
-import { confirmDeleteRule } from "./settings/definitions/rules";
 import { ImportRuleEditor } from "./settings/editor/ImportRuleEditor";
 import { ExportRuleEditor } from "./settings/editor/ExportRuleEditor";
-import { RuleEditorModal } from "./settings/editor/RuleEditorModal";
-import { buildOpenEditor } from "./settings/openEditor";
 import { validateRuleAtRunTime } from "./domain/scope";
 import { log, setDebugSource } from "./util/logger";
 
-import type { SettingsContext } from "./settings/definitions/context";
 import type { GlobalSettings } from "./types/index";
 import type { ImportRule } from "./domain/rule";
 import type { ExportRule } from "./domain/rule";
@@ -225,7 +221,7 @@ export default class HakobiPlugin extends Plugin {
     });
 
     // ------------------------------------------------------------------
-    // 14. chooseFsFolder seam — Electron dialog.showOpenDialog
+    // 12. chooseFsFolder seam — Electron dialog.showOpenDialog
     // ------------------------------------------------------------------
     // Resolves Electron's dialog via the renderer's runtime require chain:
     //   1. `electron.remote.dialog`     — older Electron builds
@@ -267,7 +263,7 @@ export default class HakobiPlugin extends Plugin {
     };
 
     // ------------------------------------------------------------------
-    // 15. openInDefaultApp seam (audit log group)
+    // 13. openInDefaultApp seam (audit log group)
     // ------------------------------------------------------------------
     const openInDefaultApp = async (absPath: string): Promise<void> => {
       // openWithDefaultApp is a prototype method on app that reads `this`, so
@@ -289,7 +285,7 @@ export default class HakobiPlugin extends Plugin {
     };
 
     // ------------------------------------------------------------------
-    // 16. Audit file helpers for the audit log group
+    // 14. Audit file helpers for the audit log group
     // ------------------------------------------------------------------
     // NOTE: date is computed inside the closure so it stays correct across
     // UTC month boundaries (the plugin can stay loaded for hours/days).
@@ -309,7 +305,7 @@ export default class HakobiPlugin extends Plugin {
     };
 
     // ------------------------------------------------------------------
-    // 17. Rule editors
+    // 15. Rule editors
     // ------------------------------------------------------------------
     const chooseVaultFolder = (): Promise<string | undefined> =>
       VaultFolderPickerModal.pick(this.app, "Pick a vault folder");
@@ -335,7 +331,7 @@ export default class HakobiPlugin extends Plugin {
     });
 
     // ------------------------------------------------------------------
-    // 18. Settings model + context — the synchronous snapshot and the seam
+    // 16. Settings model + context — the synchronous snapshot and the seam
     //     every definition builder reads (SDD ADR-1). this.globalSettings is
     //     already loaded from ruleStore above.
     // ------------------------------------------------------------------
@@ -347,40 +343,26 @@ export default class HakobiPlugin extends Plugin {
       getGlobalSettings: () => this.globalSettings,
     });
 
-    const saveGlobalSettings = async (s: GlobalSettings): Promise<void> => {
-      this.globalSettings = s;
-      await ruleStore.saveGlobalSettings(s);
-      // Trigger rotation check with new retention/size settings (best-effort)
-      rotation.checkAndRotate({
-        maxBytes: s.auditMaxBytes,
-        retentionDays: s.auditRetentionDays,
-      }).catch(() => undefined);
-    };
-
-    const ruleEditors = { importEditor: importRuleEditor, exportEditor: exportRuleEditor };
-    const settingsContext: SettingsContext = {
+    const settingsContext = buildSettingsContext({
       app: this.app,
       model: settingsModel,
       notices: Notices,
-      confirm: (msg, confirmLabel) =>
-        new ConfirmModal(this.app, msg, { confirmLabel }).show(),
-      openEditor: buildOpenEditor({
-        open: (direction, rule) => RuleEditorModal.open(this.app, direction, ruleEditors, rule),
-        afterEditorSave: (saved) => settingsModel.actions.afterEditorSave(saved),
-        notices: Notices,
-      }),
-      confirmDelete: (rule) => confirmDeleteRule(settingsContext, rule),
-      saveGlobalSettings,
+      editors: { importEditor: importRuleEditor, exportEditor: exportRuleEditor },
+      setLiveSettings: (s) => {
+        this.globalSettings = s;
+      },
+      persistSettings: (s) => ruleStore.saveGlobalSettings(s),
+      rotate: (opts) => rotation.checkAndRotate(opts),
       audit: {
         filePresent: auditFilePresent,
         currentMonthPath: currentMonthAuditPath,
         openInDefaultApp,
         purgeAll: () => auditLog.purgeAll(),
       },
-    };
+    });
 
     // ------------------------------------------------------------------
-    // 19. HeaderSection — the header row passes its element to render()
+    // 17. HeaderSection — the header row passes its element to render()
     //
     // The hanko image is inlined into main.js by esbuild's dataurl loader,
     // so no runtime asset-path plumbing is needed here. Required for BRAT /
@@ -392,11 +374,17 @@ export default class HakobiPlugin extends Plugin {
     });
 
     // ------------------------------------------------------------------
-    // 20. SettingsTab — getSettingDefinitions() runs inside addSettingTab(),
-    //     so the icon and the model snapshot must be ready first (step 22).
+    // 18. SettingsTab — getSettingDefinitions() runs inside addSettingTab(),
+    //     so the icon and the model snapshot must be ready first (step 20).
     // ------------------------------------------------------------------
     registerHakobiIcon();
-    await settingsModel.load();
+    try {
+      await settingsModel.load();
+    } catch (err) {
+      // Don't abort plugin load: the tab shows defaults/empty lists until the
+      // next refresh, and scheduling below does not depend on the snapshot.
+      log.error("[Hakobi] couldn't load settings snapshot:", err);
+    }
     const settingsTab = new HakobiSettingsTab(this.app, this, {
       model: settingsModel,
       ctx: settingsContext,
@@ -404,7 +392,7 @@ export default class HakobiPlugin extends Plugin {
     });
 
     // ------------------------------------------------------------------
-    // 21. CommandRegistry — `selectRule` seam wired to RulePickerModal so
+    // 19. CommandRegistry — `selectRule` seam wired to RulePickerModal so
     //     the four "Run an import/export rule…" + "Dry-run an import/export
     //     rule…" commands actually present a fuzzy picker instead of no-op'ing.
     // ------------------------------------------------------------------
@@ -418,17 +406,17 @@ export default class HakobiPlugin extends Plugin {
     commandRegistry.registerAll();
 
     // ------------------------------------------------------------------
-    // 22. Register settings tab with Obsidian
+    // 20. Register settings tab with Obsidian
     // ------------------------------------------------------------------
     this.addSettingTab(settingsTab);
 
     // ------------------------------------------------------------------
-    // 23. Start the scheduler (kicks off timers for enabled rules)
+    // 21. Start the scheduler (kicks off timers for enabled rules)
     // ------------------------------------------------------------------
     await this.scheduler.start();
 
     // ------------------------------------------------------------------
-    // 24. Initial run on plugin start — fire one tick per enabled rule
+    // 22. Initial run on plugin start — fire one tick per enabled rule
     //     so the user sees activity right after enabling/installing
     //     instead of waiting for the next interval boundary.
     //

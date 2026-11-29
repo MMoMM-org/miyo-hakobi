@@ -115,6 +115,22 @@ describe("HakobiPlugin", () => {
     loadSpy.mockRestore();
   });
 
+  // A failing snapshot read must not abort plugin load
+  it("logs and continues when SettingsModel.load() rejects", async () => {
+    const { SettingsModel } = await import("../src/settings/SettingsModel");
+    const loadSpy = vi.spyOn(SettingsModel.prototype, "load").mockRejectedValue(new Error("device.json unreadable"));
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const plugin = await makePlugin();
+      await expect(plugin.onload()).resolves.toBeUndefined();
+      expect(plugin.addSettingTab).toHaveBeenCalledTimes(1);
+      expect(errSpy.mock.calls.some((c) => c.some((a) => a instanceof Error && a.message === "device.json unreadable"))).toBe(true);
+    } finally {
+      loadSpy.mockRestore();
+      errSpy.mockRestore();
+    }
+  });
+
   // T3.2: setControlValue goes through main's save wrapper
   it("tab.setControlValue updates globalSettings, persists, and triggers the rotation check", async () => {
     const { Rotation } = await import("../src/audit/Rotation");

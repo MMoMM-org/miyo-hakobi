@@ -49,6 +49,10 @@ export class HakobiSettingsTab extends PluginSettingTab {
 		this.deps = deps;
 		this.icon = HAKOBI_ICON_ID;
 		deps.model.onChange = () => this.update();
+		// Detach on unload so an in-flight refresh can't update a dead tab.
+		plugin.register(() => {
+			deps.model.onChange = () => {};
+		});
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
@@ -76,14 +80,20 @@ export class HakobiSettingsTab extends PluginSettingTab {
 		const { model, ctx } = this.deps;
 		const entry: AnyControlKey = CONTROL_KEYS[key];
 		try {
-			await ctx.saveGlobalSettings(entry.fromDisplay(model.globalSettings, value as never));
-			// No refresh()/update(): a control change alters no structure, and a
-			// re-render would steal focus from the field being edited (SDD).
+			// Build from the LIVE settings: a previous save may still be awaiting
+			// its persist, and the snapshot would drop that change (lost update).
 			model.syncGlobalSettings();
+			// `as never` is safe: each definition binds its key to a control of the
+			// matching kind, so the host hands back the value type fromDisplay expects.
+			await ctx.saveGlobalSettings(entry.fromDisplay(model.globalSettings, value as never));
 		} catch (err) {
 			log.error("Couldn't save settings", err);
 			const reason = err instanceof Error ? err.message : String(err);
 			ctx.notices.transient(`Couldn't save settings: ${reason}`);
+		} finally {
+			// No refresh()/update(): a control change alters no structure, and a
+			// re-render would steal focus from the field being edited (SDD).
+			model.syncGlobalSettings();
 		}
 	}
 }
