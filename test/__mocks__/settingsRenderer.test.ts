@@ -4,6 +4,7 @@
  * trust it (render cleanup timing, CON-5 return value, pages, lists, controls).
  */
 
+import { settingForRow } from "./obsidian";
 import { describe, it, expect, vi } from "vitest";
 import {
 	App,
@@ -38,6 +39,11 @@ function row(tab: PluginSettingTab, name: string): HTMLElement {
 	const el = tab.containerEl.querySelector<HTMLElement>(`[data-setting-name="${name}"]`);
 	if (!el) throw new Error(`no row ${name}`);
 	return el;
+}
+
+/** The row's validation message via the real API surface: Setting.errorEl. */
+function errorOf(tab: PluginSettingTab, name: string): string {
+	return settingForRow(row(tab, name)).errorEl?.textContent ?? "";
 }
 
 const names = (tab: PluginSettingTab): string[] =>
@@ -170,13 +176,30 @@ describe("settings renderer mock: controls", () => {
 		type(tab, "Count", "0");
 		expect(validate).toHaveBeenCalledWith(0);
 		expect(set).not.toHaveBeenCalled();
-		expect(row(tab, "Count").querySelector(".setting-item-error")?.textContent).toBe("Must be at least 1");
+		expect(errorOf(tab, "Count")).toBe("Must be at least 1");
 
 		type(tab, "Count", "7");
 		expect(set).toHaveBeenCalledWith("count", 7);
 		expect(plugin.settings["count"]).toBe(7);
 		expect(plugin.saveData).toHaveBeenCalled();
-		expect(row(tab, "Count").querySelector(".setting-item-error")?.textContent ?? "").toBe("");
+		expect(errorOf(tab, "Count")).toBe("");
+	});
+
+	it("marks the row is-invalid while an error shows and clears errorEl when it is cleared", () => {
+		const { tab } = makeTab([numberDef((v: number) => (v < 1 ? "Must be at least 1" : undefined))]);
+		openSettingTab(tab);
+		const el = row(tab, "Count");
+		const setting = settingForRow(el);
+
+		type(tab, "Count", "0");
+		expect(el.classList.contains("is-invalid")).toBe(true);
+		expect(setting.errorEl?.textContent).toBe("Must be at least 1");
+
+		type(tab, "Count", "7");
+		expect(el.classList.contains("is-invalid")).toBe(false);
+		expect(setting.errorEl?.textContent ?? "").toBe("");
+		setting.setErrorMessage(null);
+		expect(setting.errorEl).toBeNull();
 	});
 
 	it("supports async validate and validates a stored value on mount", async () => {
@@ -187,7 +210,7 @@ describe("settings renderer mock: controls", () => {
 		openSettingTab(tab);
 		await Promise.resolve();
 		await Promise.resolve();
-		expect(row(tab, "Count").querySelector(".setting-item-error")?.textContent).toBe("Too big");
+		expect(errorOf(tab, "Count")).toBe("Too big");
 		expect(tab.getControlValue("count")).toBe(99);
 	});
 

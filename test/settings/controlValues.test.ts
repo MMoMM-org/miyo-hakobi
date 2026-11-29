@@ -38,7 +38,7 @@ describe("CONTROL_KEYS.toDisplay (defaults)", () => {
 });
 
 describe("CONTROL_KEYS.fromDisplay", () => {
-	const cases: ReadonlyArray<[ControlKeyName, number, keyof GlobalSettings, number]> = [
+	const cases: ReadonlyArray<[Exclude<ControlKeyName, "debugLogging">, number, keyof GlobalSettings, number]> = [
 		["perFileTimeoutSec", 30, "perFileTimeoutMs", 30000],
 		["auditRetentionDays", 7, "auditRetentionDays", 7],
 		["auditMaxMb", 5, "auditMaxBytes", 5 * 1024 * 1024],

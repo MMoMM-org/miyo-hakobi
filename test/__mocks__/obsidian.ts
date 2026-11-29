@@ -253,16 +253,27 @@ export class Notice {
 	}
 }
 
+const settingsByRow = new WeakMap<HTMLElement, Setting>();
+
+/** Test helper: the Setting instance that owns a rendered row element. */
+export function settingForRow(rowEl: HTMLElement): Setting {
+	const setting = settingsByRow.get(rowEl);
+	if (!setting) throw new Error("element is not a Setting row");
+	return setting;
+}
+
 export class Setting {
 	settingEl = augmentEl(document.createElement("div"));
 	nameEl = document.createElement("div");
 	descEl = augmentEl(document.createElement("div"));
 	// Controls live in controlEl like in Obsidian; Setting.clear() empties only this element.
 	controlEl = augmentEl(document.createElement("div"));
+	errorEl: HTMLElement | null = null;
 	private _containerEl: HTMLElement;
 
 	constructor(containerEl: HTMLElement) {
 		this._containerEl = containerEl;
+		settingsByRow.set(this.settingEl, this);
 		this.settingEl.classList.add("setting-item");
 		this.nameEl.classList.add("setting-item-name");
 		this.descEl.classList.add("setting-item-description");
@@ -298,11 +309,17 @@ export class Setting {
 		}
 		return this;
 	}
-	/** Inline validation message (the row's error element); empty clears it. */
-	setError(message: string): this {
-		let el = this.settingEl.querySelector<HTMLElement>(".setting-item-error");
-		el ??= this.settingEl.createDiv({ cls: "setting-item-error" });
-		el.textContent = message;
+	/** Mirrors Obsidian 1.13: empty string or null clears the message; `is-invalid` marks the row while one shows. */
+	setErrorMessage(message: string | null): this {
+		if (message === null || message === "") {
+			this.errorEl?.remove();
+			this.errorEl = null;
+			this.settingEl.classList.remove("is-invalid");
+			return this;
+		}
+		this.errorEl ??= this.settingEl.createDiv();
+		this.errorEl.textContent = message;
+		this.settingEl.classList.add("is-invalid");
 		return this;
 	}
 	addExtraButton = vi.fn((cb: (button: ExtraButtonComponent) => void) => {

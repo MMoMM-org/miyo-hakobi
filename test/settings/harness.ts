@@ -5,7 +5,7 @@
  */
 
 import { onTestFinished } from "vitest";
-import { openSettingTab, openSettingPage, settingsBack, type PluginSettingTab } from "../__mocks__/obsidian";
+import { openSettingTab, openSettingPage, settingsBack, settingForRow, type PluginSettingTab } from "../__mocks__/obsidian";
 
 export interface Harness {
 	tab: PluginSettingTab;
@@ -17,7 +17,7 @@ export interface Harness {
 	back(): void;
 	/** Types a value into the row's number/text input (fires `input`). */
 	typeNumber(name: string, value: number | string): void;
-	/** Validation message shown in the row's error element ("" when none). */
+	/** Validation message shown in the row's errorEl ("" when none). */
 	errorText(name: string): string;
 	/** Clicks the add button of the list with this heading (first list when omitted). */
 	clickAdd(heading?: string): void;
@@ -46,7 +46,7 @@ export async function openTab(tab: PluginSettingTab): Promise<Harness> {
 			input.value = String(value);
 			input.dispatchEvent(new Event("input"));
 		},
-		errorText: (name) => row(name).querySelector(".setting-item-error")?.textContent ?? "",
+		errorText: (name) => settingForRow(row(name)).errorEl?.textContent ?? "",
 		clickAdd: (heading) => {
 			const groups = Array.from(tab.containerEl.querySelectorAll<HTMLElement>(".setting-group"));
 			const group = heading === undefined ? groups.find((g) => g.querySelector(".setting-list-add")) : groups.find((g) => g.querySelector(".setting-group-heading")?.textContent === heading);

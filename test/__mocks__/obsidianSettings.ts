@@ -97,7 +97,7 @@ export class SettingsHost {
 
 	show(): void {
 		this.open = true;
-		this.show_();
+		this.renderCurrentPage();
 	}
 
 	close(): void {
@@ -151,7 +151,7 @@ export class SettingsHost {
 		for (const cleanup of cleanups) cleanup();
 	}
 
-	private show_(): void {
+	private renderCurrentPage(): void {
 		this.runCleanups();
 		this.rendered = [];
 		const root = this.tab.containerEl;
@@ -269,12 +269,12 @@ export class SettingsHost {
 
 	/** The host validates the seeded value once on mount and shows the message; it never rewrites it. */
 	private validateOnMount(setting: Setting, control: ControlDefinition, value: unknown): void {
-		this.settle(control.validate?.(value as never), (error) => setting.setError(error));
+		this.settle(control.validate?.(value as never), (error) => setting.setErrorMessage(error));
 	}
 
 	private commit(setting: Setting, control: ControlDefinition, value: unknown): void {
 		this.settle(control.validate?.(value as never), (error) => {
-			setting.setError(error);
+			setting.setErrorMessage(error);
 			if (error === "") void this.tab.setControlValue(control.key, value);
 		});
 	}
