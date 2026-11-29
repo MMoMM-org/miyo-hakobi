@@ -112,7 +112,7 @@ CLAUDE.md additionally requires:
 
 ## Live testing
 
-Use the [test vault](#test-vault) for any UX / live-DOM / cross-platform checks before merging.
+Use the [test vault](#test-vault) for any UX / live-DOM / cross-platform checks before merging. For a clean, throw-away Obsidian (temp profile, temp vault, the build from `build/`) on the macOS host, run `npm run build && npm run live:open`; see [Live testing](live-testing.md).
 
 ## Releases
 

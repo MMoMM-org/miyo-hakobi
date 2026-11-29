@@ -34,5 +34,7 @@
   the obsidian mock).
 
 ## Live tests
-- See `docs/live-testing.md` (when present) for vault-backed test setup.
+- See `docs/live-testing.md` for vault-backed test setup and `npm run live:open`.
+- `live:open` (throw-away real Obsidian, macOS host only) lives in `test/obsidian/`;
+  only its pure parts are unit-tested.
 - Live tests live under `test/live/` and run via `npm run test:live`.

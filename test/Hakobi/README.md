@@ -24,6 +24,11 @@ A shell on the macOS host needs its own `npm install` first: a
 `node_modules/` installed inside the container only has the
 `@esbuild/linux-*` binary.
 
+## Two shells
+
+- **Shell A** (container or host): `npm run dev` rebuilds into this vault, and Hot Reload reloads it in your own Obsidian.
+- **Shell B** (macOS host only): `npm run build && npm run live:open [-- --empty|--keep]` opens a throw-away Obsidian with a temp profile and a temp copy of these fixtures; your real vaults are never touched. See [docs/live-testing.md](../../docs/live-testing.md).
+
 ## Fixtures and sample rules
 
 ```bash
