@@ -39,8 +39,17 @@ test/tmp/
 # sink. These are session output, not source.
 /tmp/
 test/Hakobi/.obsidian/plugins/miyo-hakobi/audit/
+test/Hakobi/.obsidian/plugins/miyo-hakobi/assets/
 test/Hakobi/.obsidian/plugins/miyo-hakobi/device.json
 test/Hakobi/.obsidian/plugins/miyo-hakobi/data.json
+test/Hakobi/.obsidian/plugins/miyo-hakobi/main.js
+test/Hakobi/.obsidian/plugins/miyo-hakobi/manifest.json
+test/Hakobi/.obsidian/plugins/miyo-hakobi/styles.css
+test/Hakobi/.obsidian/plugins/miyo-hakobi/.hotreload
+test/Hakobi/.obsidian/workspace*.json
+
+# Dev-vault sample import source and export target (npm run vault:seed).
+test/Hakobi-sources/
 
 # Inbox in the test vault is the destination of the Recorder import rule —
 # anything that lands there is transient session data (voice memos, txt

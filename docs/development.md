@@ -20,9 +20,9 @@ npm run build        # tsc strict typecheck + esbuild production bundle
 npm run dev          # esbuild watch mode for live development
 ```
 
-`npm run build` produces `main.js` at the **plugin root** (not `dist/`) — that is where Obsidian expects it.
+`npm run build` produces the release files in `build/` (`main.js`, `manifest.json`, `styles.css`); `npm run dev` writes `main.js` at the repo root and watches `src/`.
 
-`npm run dev` watches `src/` and rebuilds on save. To live-test in Obsidian, point the watcher's output at your dev vault's `.obsidian/plugins/miyo-hakobi/` directory and use the [Hot-Reload plugin](https://github.com/pjeby/hot-reload) to pick up the rebuild.
+Both also **copy** the plugin into the test vault (`test/Hakobi/.obsidian/plugins/miyo-hakobi/`, with a dev-stamped `manifest.json` and a `.hotreload` marker) whenever `test/Hakobi/.obsidian` exists. See [Test vault](#test-vault). The deployed files are gitignored, so this is harmless in CI and in the release workflow.
 
 ## Test
 
@@ -41,9 +41,11 @@ Lifecycle cleanup is testable via the mock's `Plugin._runCleanup()` — simulate
 ## Lint
 
 ```bash
-npm run lint         # eslint with eslint-plugin-obsidianmd rules + stylelint on styles.css
+npm run lint         # eslint with eslint-plugin-obsidianmd rules + stylelint on styles.css + dev-tooling type-check
 npm run lint:css     # stylelint only (CSS browser-compat check)
 ```
+
+The dev tooling (`scripts/`, `test/devvault/`, `test/obsidian/`, `test/build/`, `esbuild.shared.mjs`) is not linted by eslint; `npm run lint` and `npm run typecheck` type-check it with `tsconfig.devtools.json` instead.
 
 The lint config enforces Obsidian-plugin best practices (DOM-listener registration through `registerDomEvent`, prefer `createEl` over `innerHTML`, no direct `document` access where Workspace API exists).
 
@@ -51,9 +53,19 @@ The lint config enforces Obsidian-plugin best practices (DOM-listener registrati
 
 ## Test vault
 
-`test/Hakobi/` is a real Obsidian vault you can open for live manual testing. Hot-reload (`pjeby/hot-reload` v0.3.0) is preinstalled — `npm run dev` keeps the plugin live-reloading on rebuild.
+`test/Hakobi/` is a real Obsidian vault for live manual testing. Open it as a vault on the macOS host, trust it, and enable **Hot Reload** and **Hakobi** once. Then run `npm run dev` in a shell (container or host): every rebuild is copied into `.obsidian/plugins/miyo-hakobi/` and hot-reloaded. Files are copied, never symlinked.
 
-Do **not** edit `.obsidian/` contents in the test vault by hand; hot-reload manages them.
+```bash
+npm run vault:seed              # fixture notes, sample import source / export target, sample rules
+npm run vault:seed -- --dry-run # write nothing, list the plan
+npm run vault:seed -- --force   # also overwrite existing fixture files
+```
+
+`vault:seed` writes the sample import source and export target to `test/Hakobi-sources/` (gitignored) and sample rules to the plugin's `data.json`, **only when that file is missing** (even with `--force`). Enable the seeded rules once per device in Hakobi's settings; `device.json` is not seeded.
+
+A macOS host shell needs its own `npm install`: `node_modules` installed in the container only contains `@esbuild/linux-*`.
+
+See `test/Hakobi/README.md` for the full walkthrough.
 
 ## TDD discipline
 
@@ -102,7 +114,7 @@ CLAUDE.md additionally requires:
 
 ## Live testing
 
-Open `test/Hakobi/` as a vault in Obsidian. The vault has Hot-Reload preinstalled, so `npm run dev` keeps the plugin live-reloading on rebuild. Use the test vault for any UX / live-DOM / cross-platform checks before merging.
+Use the [test vault](#test-vault) for any UX / live-DOM / cross-platform checks before merging. For a clean, throw-away Obsidian (temp profile, temp vault, the build from `build/`) on the macOS host, run `npm run build && npm run live:open`; see [Live testing](live-testing.md).
 
 ## Releases
 

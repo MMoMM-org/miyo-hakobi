@@ -26,6 +26,7 @@ export default defineConfig(
 		"dist",
 		"build",
 		"esbuild.config.mjs",
+		"esbuild.shared.mjs",
 		"version-bump.mjs",
 		"versions.json",
 		"vitest.config.ts",
@@ -35,6 +36,11 @@ export default defineConfig(
 		"test/**/*.test.ts",
 		"test/**/helpers.ts",
 		"test/live/_helpers/**",
+		// Dev tooling (Node, not plugin code): type-checked via tsconfig.devtools.json in `npm run lint` instead
+		// (also covers esbuild.shared.mjs and test/build/**, ignored above/below as test files).
+		"test/devvault/**",
+		"test/obsidian/**",
+		"scripts/**",
 		"test/fixtures/**",
 		"test/*/.obsidian/**",
 		"claude-docker-home/**",

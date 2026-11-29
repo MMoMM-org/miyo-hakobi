@@ -6,15 +6,15 @@
 	"type": "module",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
-		"dev:vault": "DEPLOY_VAULT=1 node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-		"build:vault": "DEPLOY_VAULT=1 npm run build",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.devtools.json",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
+		"vault:seed": "vite-node scripts/seed-test-vault.ts",
+		"live:open": "vite-node scripts/live-open.ts --",
 		"test:live": "vitest run --config vitest.live.config.ts",
-		"lint": "eslint . && stylelint styles.css",
+		"lint": "eslint . && stylelint styles.css && tsc --noEmit -p tsconfig.devtools.json",
 		"lint:css": "stylelint styles.css",
 		"lint:fix": "eslint . --fix",
 		"audit": "npm audit --audit-level=high --omit=dev"
@@ -42,6 +42,7 @@
 		"tslib": "2.4.0",
 		"typescript": "^5.8.3",
 		"typescript-eslint": "8.59.0",
+		"vite-node": "3.2.4",
 		"vitest": "^3.2.1"
 	},
 	"peerDependencies": {

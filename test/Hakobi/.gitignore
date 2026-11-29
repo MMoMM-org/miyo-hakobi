@@ -1,6 +1,7 @@
 # Obsidian workspace state — regenerated on open, not worth committing
 .obsidian/workspace.json
 .obsidian/workspace-mobile.json
+.obsidian/workspaces.json
 .obsidian/appearance.json
 .obsidian/graph.json
 .obsidian/core-plugins.json
@@ -9,7 +10,17 @@
 .obsidian/cache
 .trash/
 
-# Plugin under development — symlinked or copied from build output
+# Plugin under development: esbuild COPIES the build here on every run
+# (never symlinked), `npm run vault:seed` writes data.json once. Everything in
+# the plugin folder is local, except the committed hot-reload plugin.
+.obsidian/plugins/miyo-hakobi/main.js
+.obsidian/plugins/miyo-hakobi/manifest.json
+.obsidian/plugins/miyo-hakobi/styles.css
+.obsidian/plugins/miyo-hakobi/data.json
+.obsidian/plugins/miyo-hakobi/device.json
+.obsidian/plugins/miyo-hakobi/.hotreload
+.obsidian/plugins/miyo-hakobi/audit/
+.obsidian/plugins/miyo-hakobi/assets/
 .obsidian/plugins/*/data.json
 .obsidian/plugins/*/main.js
 .obsidian/plugins/*/manifest.json
