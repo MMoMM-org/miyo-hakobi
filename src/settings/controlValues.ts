@@ -31,17 +31,27 @@ export interface ToggleControlKey {
 
 export type ControlKey = NumberControlKey | ToggleControlKey;
 
+const MS_PER_SEC = 1000;
 const BYTES_PER_MB = 1024 * 1024;
 
-const positiveInteger = (v: number): string | undefined =>
-	Number.isInteger(v) && v > 0 ? undefined : "Enter a whole number greater than 0.";
+const NOT_A_POSITIVE_INTEGER = "Enter a whole number greater than 0.";
+
+// Accepts a positive safe integer whose stored (scaled) value also stays a safe integer.
+const positiveIntegerScaled =
+	(multiplier: number) =>
+	(v: number): string | undefined =>
+		Number.isSafeInteger(v) && v > 0 && Number.isSafeInteger(v * multiplier)
+			? undefined
+			: NOT_A_POSITIVE_INTEGER;
+
+const positiveInteger = positiveIntegerScaled(1);
 
 export const CONTROL_KEYS = {
 	perFileTimeoutSec: {
 		kind: "number",
-		toDisplay: (gs) => gs.perFileTimeoutMs / 1000,
-		fromDisplay: (gs, v) => ({ ...gs, perFileTimeoutMs: v * 1000 }),
-		validate: positiveInteger,
+		toDisplay: (gs) => gs.perFileTimeoutMs / MS_PER_SEC,
+		fromDisplay: (gs, v) => ({ ...gs, perFileTimeoutMs: v * MS_PER_SEC }),
+		validate: positiveIntegerScaled(MS_PER_SEC),
 	},
 	auditRetentionDays: {
 		kind: "number",
@@ -53,13 +63,13 @@ export const CONTROL_KEYS = {
 		kind: "number",
 		toDisplay: (gs) => gs.auditMaxBytes / BYTES_PER_MB,
 		fromDisplay: (gs, v) => ({ ...gs, auditMaxBytes: v * BYTES_PER_MB }),
-		validate: positiveInteger,
+		validate: positiveIntegerScaled(BYTES_PER_MB),
 	},
 	stabilityCheckSec: {
 		kind: "number",
-		toDisplay: (gs) => gs.stabilityCheckMs / 1000,
-		fromDisplay: (gs, v) => ({ ...gs, stabilityCheckMs: v * 1000 }),
-		validate: positiveInteger,
+		toDisplay: (gs) => gs.stabilityCheckMs / MS_PER_SEC,
+		fromDisplay: (gs, v) => ({ ...gs, stabilityCheckMs: v * MS_PER_SEC }),
+		validate: positiveIntegerScaled(MS_PER_SEC),
 	},
 	debugLogging: {
 		kind: "toggle",

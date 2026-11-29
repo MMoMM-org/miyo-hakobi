@@ -92,6 +92,28 @@ describe("CONTROL_KEYS.validate (numeric keys)", () => {
 	});
 });
 
+describe("CONTROL_KEYS.validate (scaled keys stay safe integers)", () => {
+	it.each(["perFileTimeoutSec", "stabilityCheckSec", "auditMaxMb"] as const)(
+		"%s rejects 1e308 and Number.MAX_SAFE_INTEGER",
+		(key) => {
+			const control = CONTROL_KEYS[key];
+			expect(typeof control.validate(1e308)).toBe("string");
+			expect(typeof control.validate(Number.MAX_SAFE_INTEGER)).toBe("string");
+		},
+	);
+
+	it.each(["perFileTimeoutSec", "stabilityCheckSec", "auditMaxMb"] as const)(
+		"%s still accepts 3600",
+		(key) => {
+			expect(CONTROL_KEYS[key].validate(3600)).toBeUndefined();
+		},
+	);
+
+	it("auditRetentionDays accepts Number.MAX_SAFE_INTEGER (no scaling applied)", () => {
+		expect(CONTROL_KEYS.auditRetentionDays.validate(Number.MAX_SAFE_INTEGER)).toBeUndefined();
+	});
+});
+
 describe("CONTROL_KEYS.debugLogging", () => {
 	it("is a toggle with no validator", () => {
 		expect(CONTROL_KEYS.debugLogging.kind).toBe("toggle");
