@@ -12,6 +12,7 @@
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
 		"vault:seed": "vite-node scripts/seed-test-vault.ts",
+		"live:open": "vite-node scripts/live-open.ts --",
 		"test:live": "vitest run --config vitest.live.config.ts",
 		"lint": "eslint . && stylelint styles.css",
 		"lint:css": "stylelint styles.css",

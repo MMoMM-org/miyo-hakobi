@@ -37,6 +37,7 @@ export default defineConfig(
 		"test/**/helpers.ts",
 		"test/live/_helpers/**",
 		"test/devvault/**",
+		"test/obsidian/**",
 		"scripts/**",
 		"test/fixtures/**",
 		"test/*/.obsidian/**",
