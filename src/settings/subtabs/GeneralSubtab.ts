@@ -151,7 +151,7 @@ export class GeneralSubtab {
 			.setName("Purge audit log")
 			.setDesc("Delete all audit log entries. This cannot be undone.")
 			.addButton((btn) => {
-				btn.setButtonText("Purge audit log now").setWarning().onClick(() => {
+				btn.setButtonText("Purge audit log now").setDestructive().onClick(() => {
 					void this._purgeAuditLog();
 				});
 			});

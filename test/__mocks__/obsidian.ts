@@ -454,6 +454,11 @@ class ButtonComponent {
 		this.buttonEl.classList.add("mod-warning");
 		return this;
 	});
+	// Obsidian 1.13+ replacement for setWarning(); same mod-warning styling.
+	setDestructive = vi.fn(() => {
+		this.buttonEl.classList.add("mod-warning");
+		return this;
+	});
 	setIcon = vi.fn(() => this);
 	setTooltip = vi.fn((text: string) => {
 		this.buttonEl.setAttribute("aria-label", text);
