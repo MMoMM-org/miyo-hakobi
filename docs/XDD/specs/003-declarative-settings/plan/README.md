@@ -75,6 +75,10 @@ When implementation requires changes from the specification:
 3. Update SDD when the deviation improves the design
 4. Record all deviations in this plan for traceability
 
+**Recorded deviations / review overrides**
+- 2026-11-29 T1.5: code review asked to pass only inner SVG content to `addIcon`. Rejected: `obsidian.d.ts` 1.14.4 documents `addIcon` with a complete `<svg …>` element. The dev-vault visual check at release time (T3.5) confirms rendering.
+- 2026-11-29 T1.4: the `key` field is omitted from ControlKey entries; the record key carries the name (spec review: acceptable, single source of truth).
+
 ## Metadata Reference
 
 - `[parallel: true]` - Tasks that can run concurrently

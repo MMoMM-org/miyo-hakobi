@@ -72,7 +72,7 @@ This phase builds the leaf modules and the test infrastructure that the model an
      - The tests can drive pages, lists, render rows, cleanup and refresh like Obsidian 1.13. `[ref: SDD/ADR-8]`
      - A wrong render return value fails tests. `[ref: SDD/CON-5]`
 
-- [ ] **T1.3 Synchronous store read accessors** `[activity: data-architecture]` `[parallel: true]`
+- [x] **T1.3 Synchronous store read accessors** `[activity: data-architecture]` `[parallel: true]`
 
   1. Prime: `src/persistence/RuleStore.ts`, `src/persistence/DeviceStore.ts` `[ref: SDD/Building Block View/Interface Specifications/Data Storage Changes]`
   2. Test (`test/persistence/RuleStore.test.ts`, `DeviceStore.test.ts`, extend):
@@ -85,7 +85,7 @@ This phase builds the leaf modules and the test infrastructure that the model an
      - The model can read rules and enablement synchronously after loading. `[ref: SDD/ADR-1]`
      - No data migration. `[ref: PRD/F8]`
 
-- [ ] **T1.4 Control key table** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T1.4 Control key table** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Building Block View/Interface Specifications/Application Data Models; ControlKey]`, `[ref: SDD/Implementation Examples/Example: Unit-converting control]`, `GeneralSubtab.ts` L181-221 (current units).
   2. Test (`test/settings/controlValues.test.ts`, NEW):
@@ -98,7 +98,7 @@ This phase builds the leaf modules and the test infrastructure that the model an
      - The displayed units match today. `[ref: PRD/F4]`
      - Invalid values are rejected with a message. `[ref: PRD/F4]`
 
-- [ ] **T1.5 Hakobi icon** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T1.5 Hakobi icon** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Architecture Decisions; ADR-7]`; `obsidian.d.ts` `addIcon` (npm:1312), `SettingTab.icon`.
   2. Test (`test/settings/icon.test.ts`, NEW):
@@ -109,7 +109,7 @@ This phase builds the leaf modules and the test infrastructure that the model an
   4. Validate: tests pass; view the SVG once in a browser or the dev vault at light and dark contrast.
   5. Success: an own monochrome glyph that follows the theme colour. `[ref: PRD/F3]`
 
-- [ ] **T1.6 Move ConfirmModal to src/ui** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T1.6 Move ConfirmModal to src/ui** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `src/settings/subtabs/GeneralSubtab.ts` L273-329.
   2. Test (`test/ui/ConfirmModal.test.ts`, NEW; the cases are moved from the GeneralSubtab tests where they exist):
