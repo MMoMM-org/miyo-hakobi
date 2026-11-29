@@ -51,7 +51,8 @@ jobs:
               run: npx semantic-release
 
             - name: Attest build artifacts
-              if: hashFiles('build/main.js') != ''
+              # Attestations are unavailable for private user-owned repos.
+              if: github.event.repository.private == false && hashFiles('build/main.js') != ''
               uses: actions/attest-build-provenance@v2
               with:
                   subject-path: |
