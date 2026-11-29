@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-29 |
-| **Current Phase** | SDD complete — PLAN pending |
+| **Current Phase** | PLAN |
 | **Last Updated** | 2026-11-29 |
 
 ## Documents
@@ -14,7 +14,7 @@
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-11-29 |
 | solution.md | completed | Approved 2026-11-29; ADR-1..10 confirmed |
-| plan/ | pending | Next session: /xdd → PLAN |
+| plan/ | in_progress | 4 phases, 22 tasks (draft) |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
