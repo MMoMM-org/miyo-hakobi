@@ -33,10 +33,13 @@ const A = imp("a1", "A");
 const B = imp("b2", "B");
 const X = exp("x1", "X");
 
-function makeCtx(rules: Rule[], enabled: Record<string, boolean> = {}, confirmResult = true) {
+function makeCtx(rules: Rule[], enabled: Record<string, boolean> = {}, confirmResult = true, fail: { refresh?: boolean; confirm?: boolean } = {}) {
 	const actions = { deleteRule: vi.fn(async () => {}), setEnabled: vi.fn(async () => {}), runOnce: vi.fn(async () => {}) };
-	const refresh = vi.fn(async () => {});
-	const confirm = vi.fn((_m: string, _l?: string) => Promise.resolve(confirmResult));
+	const refresh = vi.fn(async () => {
+		if (fail.refresh) throw new Error("disk");
+	});
+	const notices = { transient: vi.fn() };
+	const confirm = vi.fn((_m: string, _l?: string) => (fail.confirm ? Promise.reject(new Error("modal")) : Promise.resolve(confirmResult)));
 	const ctx = {
 		model: {
 			rules: (d: string) => rules.filter((r) => r.direction === d),
@@ -45,10 +48,11 @@ function makeCtx(rules: Rule[], enabled: Record<string, boolean> = {}, confirmRe
 			refresh,
 		},
 		confirm,
+		notices,
 		openEditor: vi.fn(async () => {}),
 	} as unknown as SettingsContext;
 	ctx.confirmDelete = (r) => confirmDeleteRule(ctx, r);
-	return { ctx, actions, refresh, confirm };
+	return { ctx, actions, refresh, confirm, notices };
 }
 
 type Page = Extract<ReturnType<typeof rulesGroup>["items"], unknown[]>[number] & {
@@ -131,28 +135,26 @@ describe("delete flow", () => {
 	it("onDelete(1) confirms for B, confirm deletes B", async () => {
 		const { ctx, actions, refresh, confirm } = makeCtx([A, B]);
 		pages(ctx)[0]?.items[0]?.onDelete(1);
-		await Promise.resolve();
-		await Promise.resolve();
-		expect(confirm).toHaveBeenCalledWith("Delete rule 'B'? This cannot be undone.", "Delete");
 		await vi.waitFor(() => expect(actions.deleteRule).toHaveBeenCalledWith(B));
+		expect(confirm).toHaveBeenCalledWith("Delete rule 'B'? This cannot be undone.", "Delete");
 		expect(refresh).not.toHaveBeenCalled();
 	});
 
-	it("cancel deletes nothing and refreshes", async () => {
+	it("cancel via onDelete deletes nothing and refreshes", async () => {
 		const { ctx, actions, refresh } = makeCtx([A, B], {}, false);
-		await confirmDeleteRule(ctx, B);
+		pages(ctx)[0]?.items[0]?.onDelete(1);
+		await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
 		expect(actions.deleteRule).not.toHaveBeenCalled();
-		expect(refresh).toHaveBeenCalledTimes(1);
 	});
 
 	it("an out-of-range index is a no-op", async () => {
 		const { ctx, confirm } = makeCtx([A]);
 		pages(ctx)[0]?.items[0]?.onDelete(5);
-		await Promise.resolve();
+		await new Promise((r) => setTimeout(r, 0));
 		expect(confirm).not.toHaveBeenCalled();
 	});
 
-	it("rendered: delete button on row B goes through confirm", async () => {
+	it("rendered: delete on row B confirms and deletes", async () => {
 		const { ctx, actions, confirm } = makeCtx([A, B]);
 		const app = new App();
 		const h = await openTab(new RulesTab(app, new Plugin(app), ctx));
@@ -162,5 +164,37 @@ describe("delete flow", () => {
 		await h.flush();
 		expect(confirm).toHaveBeenCalledWith("Delete rule 'B'? This cannot be undone.", "Delete");
 		expect(actions.deleteRule).toHaveBeenCalledWith(B);
+	});
+
+	it("rendered: cancel refreshes and does not delete", async () => {
+		const { ctx, actions, refresh } = makeCtx([A, B], {}, false);
+		const app = new App();
+		const h = await openTab(new RulesTab(app, new Plugin(app), ctx));
+		h.openPage("Import rules");
+		await h.flush();
+		h.clickDelete("B");
+		await h.flush();
+		expect(refresh).toHaveBeenCalledTimes(1);
+		expect(actions.deleteRule).not.toHaveBeenCalled();
+	});
+
+	it("a rejecting refresh on cancel resolves and shows a notice", async () => {
+		const { ctx, notices } = makeCtx([A, B], {}, false, { refresh: true });
+		await expect(confirmDeleteRule(ctx, B)).resolves.toBeUndefined();
+		expect(notices.transient).toHaveBeenCalledWith("Couldn't refresh settings: disk");
+	});
+
+	it("a rejecting confirm counts as cancel: refreshes, resolves, no delete", async () => {
+		const { ctx, actions, refresh, notices } = makeCtx([A, B], {}, true, { confirm: true });
+		await expect(confirmDeleteRule(ctx, B)).resolves.toBeUndefined();
+		expect(actions.deleteRule).not.toHaveBeenCalled();
+		expect(refresh).toHaveBeenCalledTimes(1);
+		expect(notices.transient).not.toHaveBeenCalled();
+	});
+
+	it("rejecting confirm and rejecting refresh still resolve with a notice", async () => {
+		const { ctx, notices } = makeCtx([A, B], {}, true, { confirm: true, refresh: true });
+		await expect(confirmDeleteRule(ctx, B)).resolves.toBeUndefined();
+		expect(notices.transient).toHaveBeenCalledWith("Couldn't refresh settings: disk");
 	});
 });

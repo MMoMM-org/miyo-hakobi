@@ -8,12 +8,33 @@
 import type { SettingDefinitionGroup, SettingDefinitionPage } from "obsidian";
 import type { Rule } from "../../domain/rule";
 import type { RuleDirection, SettingsContext } from "./context";
+import { log } from "../../util/logger";
 import { ruleRowItem } from "./ruleRow";
 
-const IMPORT_PAGE_DESC = "Import rules pull files from local folders into your vault on a schedule.";
-const EXPORT_PAGE_DESC = "Export rules push files from your vault to local folders on a schedule.";
-const IMPORT_EMPTY = `${IMPORT_PAGE_DESC} Add a rule to ferry your inbox.`;
-const EXPORT_EMPTY = `${EXPORT_PAGE_DESC} Add a rule to start.`;
+interface DirectionCopy {
+	name: string;
+	desc: string;
+	aliases: string[];
+	emptyState: string;
+	addLabel: string;
+}
+
+const COPY: Record<RuleDirection, DirectionCopy> = {
+	import: {
+		name: "Import rules",
+		desc: "Import rules pull files from local folders into your vault on a schedule.",
+		aliases: ["import", "inbox", "ferry", "schedule"],
+		emptyState: "Import rules pull files from local folders into your vault on a schedule. Add a rule to ferry your inbox.",
+		addLabel: "Add import rule",
+	},
+	export: {
+		name: "Export rules",
+		desc: "Export rules push files from your vault to local folders on a schedule.",
+		aliases: ["export", "backup", "ferry", "schedule"],
+		emptyState: "Export rules push files from your vault to local folders on a schedule. Add a rule to start.",
+		addLabel: "Add export rule",
+	},
+};
 
 // The host's page type has no `aliases`; the search metadata table asks for them.
 type PageWithAliases = SettingDefinitionPage & { aliases: string[] };
@@ -23,32 +44,50 @@ function countLabel(count: number): string {
 	return count === 1 ? "1 rule" : `${count} rules`;
 }
 
-/** Confirm, then delete. Cancel refreshes to restore the row the host removed optimistically. */
+async function refreshSafely(ctx: SettingsContext): Promise<void> {
+	try {
+		await ctx.model.refresh();
+	} catch (err) {
+		log.error("Couldn't refresh settings after cancelled delete", err);
+		const reason = err instanceof Error ? err.message : String(err);
+		ctx.notices.transient(`Couldn't refresh settings: ${reason}`);
+	}
+}
+
+/**
+ * Confirm, then delete. Cancel (or a failing confirm) refreshes to restore the
+ * row the host removed optimistically. Never rejects.
+ */
 export async function confirmDeleteRule(ctx: SettingsContext, rule: Rule): Promise<void> {
-	const ok = await ctx.confirm(`Delete rule '${rule.name}'? This cannot be undone.`, "Delete");
+	let ok = false;
+	try {
+		ok = await ctx.confirm(`Delete rule '${rule.name}'? This cannot be undone.`, "Delete");
+	} catch (err) {
+		log.error("Delete confirmation failed", err);
+	}
 	if (ok) {
 		await ctx.model.actions.deleteRule(rule);
 	} else {
-		await ctx.model.refresh();
+		await refreshSafely(ctx);
 	}
 }
 
 function rulesPage(ctx: SettingsContext, direction: RuleDirection): PageWithAliases {
-	const isImport = direction === "import";
+	const copy = COPY[direction];
 	const rules = ctx.model.rules(direction); // snapshot for this build
 	return {
 		type: "page",
-		name: isImport ? "Import rules" : "Export rules",
-		desc: isImport ? IMPORT_PAGE_DESC : EXPORT_PAGE_DESC,
-		aliases: isImport ? ["import", "inbox", "ferry", "schedule"] : ["export", "backup", "ferry", "schedule"],
+		name: copy.name,
+		desc: copy.desc,
+		aliases: copy.aliases,
 		displayValue: () => countLabel(ctx.model.rules(direction).length),
 		status: () => (ctx.model.rules(direction).some((r) => ctx.model.isEnabled(r.id) === false) ? "warning" : null),
 		items: [
 			{
 				type: "list",
-				emptyState: isImport ? IMPORT_EMPTY : EXPORT_EMPTY,
+				emptyState: copy.emptyState,
 				addItem: {
-					name: isImport ? "Add import rule" : "Add export rule",
+					name: copy.addLabel,
 					action: () => {
 						void ctx.openEditor(direction);
 					},
