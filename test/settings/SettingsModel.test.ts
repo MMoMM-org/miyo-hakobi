@@ -239,4 +239,18 @@ describe("SettingsModel", () => {
 		expect(model.globalSettings).toBe(next);
 		expect(model.globalSettings).not.toBe(gs);
 	});
+
+	it("deleteRule: scheduler failure after successful delete gets unschedule notice and refreshes", async () => {
+		const { model, deps, onChange } = setup();
+		await model.load();
+		deps.scheduler.onRuleRemoved.mockImplementationOnce(() => {
+			throw new Error("timer");
+		});
+		await model.actions.deleteRule(imp);
+		expect(deps.ruleStore.remove).toHaveBeenCalledWith("i1");
+		expect(deps.deviceStore.removeRule).toHaveBeenCalledWith("i1");
+		expect(errSpy).toHaveBeenCalled();
+		expect(deps.notices.transient).toHaveBeenCalledWith("Deleted, but couldn't unschedule rule 'Imp': timer");
+		expect(onChange).toHaveBeenCalledTimes(1);
+	});
 });

@@ -81,7 +81,12 @@ export class SettingsModel {
 				await this.deps.ruleStore.remove(rule.id);
 				await this.deps.deviceStore.removeRule(rule.id);
 			}, SAVE_FAILED);
-			if (saved) await this.reschedule(() => this.deps.scheduler.onRuleRemoved(rule.id), rule);
+			if (saved) {
+				await this.attempt(
+					() => this.deps.scheduler.onRuleRemoved(rule.id),
+					`Deleted, but couldn't unschedule rule '${rule.name}'`,
+				);
+			}
 			await this.refreshQuietly();
 		},
 
