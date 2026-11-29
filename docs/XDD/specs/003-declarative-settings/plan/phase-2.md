@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Settings model and definition builders"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 2
 ---
@@ -34,7 +34,7 @@ phase: 2
 
 This phase builds every section of the new tab as tested, standalone builders, plus the model and the editor modal. The tab is not wired yet.
 
-- [ ] **T2.1 SettingsModel** `[activity: domain-modeling]`
+- [x] **T2.1 SettingsModel** `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/Internal API Changes; SettingsModel]` `[ref: SDD/Runtime View/Error Handling]` `[ref: SDD/ADR-1]`; `Scheduler.onRuleChanged/onRuleRemoved/runOnce`.
   2. Test (`test/settings/SettingsModel.test.ts`, NEW, with fake stores and scheduler):
@@ -52,7 +52,7 @@ This phase builds every section of the new tab as tested, standalone builders, p
      - Mutations follow business rules 2, 3 and 4. `[ref: PRD/Detailed Feature Specifications]`
      - The snapshot is consistent after each action. `[ref: SDD/ADR-1]`
 
-- [ ] **T2.2 Settings context and brand header row** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T2.2 Settings context and brand header row** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `src/settings/HeaderSection.ts`, `[ref: SDD/Implementation Examples/Example: Brand header row]`, `[ref: SDD/Implementation Gotchas]`.
   2. Test:
@@ -67,7 +67,7 @@ This phase builds every section of the new tab as tested, standalone builders, p
      - The header is the first row, with no heading and kept out of search. `[ref: PRD/F2]`
      - It is never duplicated. `[ref: SDD/Quality Requirements]`
 
-- [ ] **T2.3 General and Developer definitions** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T2.3 General and Developer definitions** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `GeneralSubtab.ts` L92-174 (names, descriptions, defaults), `DEBUG_LOGGING_DESC`, `[ref: SDD/Implementation Examples/Example: Unit-converting control]`, `[ref: SDD/UI & UX; search metadata]`.
   2. Test (`test/settings/definitions/general.test.ts`, `developer.test.ts`, NEW; port the relevant GeneralSubtab assertions):
@@ -82,7 +82,7 @@ This phase builds every section of the new tab as tested, standalone builders, p
      - The debug toggle copy is preserved. `[ref: PRD/F4]`
      - The search synonyms are present. `[ref: PRD/F1]`
 
-- [ ] **T2.4 Audit log definitions** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T2.4 Audit log definitions** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `GeneralSubtab.ts` L137-157, L227-255 (show and purge flows, notices, confirm text).
   2. Test (`test/settings/definitions/auditLog.test.ts`, NEW; port the 5 GeneralSubtab show/purge cases):
@@ -95,7 +95,7 @@ This phase builds every section of the new tab as tested, standalone builders, p
   4. Validate: tests pass; lint clean.
   5. Success: the audit log actions behave exactly as today. `[ref: PRD/F4]`
 
-- [ ] **T2.5 Rule row** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T2.5 Rule row** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime:
      - `ImportSubtab.ts` L199-270 and `ExportSubtab.ts` L69-80, L176-306 (summaries, badges, notices).
