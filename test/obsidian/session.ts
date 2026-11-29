@@ -13,6 +13,18 @@ import path from "node:path";
 import { devVaultFiles, VAULT } from "../devvault/devVaultFiles";
 
 export const PLUGIN_ID = "miyo-hakobi";
+
+/**
+ * Quoted JS string literal for an Obsidian plugin id, for building CDP
+ * expressions. Only `[a-z0-9-]` is accepted, so nothing needs escaping.
+ */
+export function jsStringLiteral(id: string): string {
+	if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`Not a plugin id: ${JSON.stringify(id)}`);
+	return `"${id}"`;
+}
+
+/** `PLUGIN_ID` as a JS literal, validated at module load. */
+export const PLUGIN_ID_JS = jsStringLiteral(PLUGIN_ID);
 export const PROFILE = "profile";
 /** Name prefix of the temp root; the deletion guard refuses any other folder. */
 export const ROOT_PREFIX = "hakobi-live-";

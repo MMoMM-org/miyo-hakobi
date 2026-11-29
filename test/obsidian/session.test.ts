@@ -9,7 +9,7 @@ import { RuleStore } from "../../src/persistence/RuleStore";
 import { devVaultFiles } from "../devvault/devVaultFiles";
 import { PLUGIN_DATA } from "../devvault/seedPlan";
 import { createEmergencyCleanup, type ProcessLike } from "./emergency";
-import { assertRemovable, cleanupDirs, createTempSession, PLUGIN_TARGET, pluginCopies, profileRegistry, removableDirs, sessionFiles } from "./session";
+import { assertRemovable, cleanupDirs, createTempSession, jsStringLiteral, PLUGIN_ID_JS, PLUGIN_TARGET, pluginCopies, profileRegistry, removableDirs, sessionFiles } from "./session";
 
 describe("sessionFiles", () => {
 	it("enables only Hakobi and writes an empty app.json", () => {
@@ -212,5 +212,15 @@ describe("deletion guard", () => {
 		} finally {
 			rmSync(pluginDir, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("jsStringLiteral", () => {
+	it("quotes a valid plugin id", () => {
+		expect(jsStringLiteral("miyo-hakobi")).toBe('"miyo-hakobi"');
+		expect(PLUGIN_ID_JS).toBe('"miyo-hakobi"');
+	});
+	it.each(['a"b', "a\\b", "</script>", "a\u2028b", "a b", "", "A"])("rejects %j", (id) => {
+		expect(() => jsStringLiteral(id)).toThrow();
 	});
 });

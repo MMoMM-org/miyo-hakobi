@@ -22,7 +22,7 @@ import { CdpClient, connectWebSocket, listTargets, pickWorkspaceTarget, showsVau
 import { configProblem, resolveLiveConfig } from "./config";
 import { createEmergencyCleanup } from "./emergency";
 import { OPEN_USAGE, parseOpenArgs } from "./openArgs";
-import { createTempSession, PLUGIN_ID, removableDirs } from "./session";
+import { createTempSession, PLUGIN_ID, PLUGIN_ID_JS, removableDirs } from "./session";
 import { versionProblem } from "./version";
 import { waitFor } from "./wait";
 
@@ -33,7 +33,7 @@ const TIMEOUTS = { window: 45_000, layout: 45_000, plugin: 30_000, quit: 10_000 
 
 const LAYOUT_READY = `typeof app !== "undefined" && app.workspace?.layoutReady === true`;
 const PLUGINS_ON = `(${LAYOUT_READY}) && app.plugins.isEnabled() === true`;
-const PLUGIN_LOADED = `(${PLUGINS_ON}) && app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}] !== undefined`;
+const PLUGIN_LOADED = `(${PLUGINS_ON}) && app.plugins.plugins[${PLUGIN_ID_JS}] !== undefined`;
 
 const say = (line: string): void => console.log(`[live:open] ${line}`);
 
@@ -146,7 +146,7 @@ async function enableCommunityPlugins(cdp: CdpClient): Promise<void> {
 	}).catch(() => false);
 	if (enabled) return;
 	await waitFor(() => tryEvaluate<boolean>(cdp, LAYOUT_READY), { timeoutMs: TIMEOUTS.layout, what: "workspace layout ready" });
-	await cdp.evaluate(`app.plugins.setEnable(true).then(() => app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)}))`);
+	await cdp.evaluate(`app.plugins.setEnable(true).then(() => app.plugins.enablePlugin(${PLUGIN_ID_JS}))`);
 }
 
 /** `evaluate` that answers null while the page reloads or has no `app` yet. */
