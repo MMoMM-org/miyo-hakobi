@@ -74,7 +74,7 @@ This phase replaces the imperative tab with the declarative one, wires it in `ma
      - The status-bar click opens Hakobi settings at the top, rendered once. `[ref: PRD/F7]`
      - The icon shows in the sidebar. `[ref: PRD/F3]`
 
-- [ ] **T3.3 Remove the subtabs, migrate coupled tests, clean CSS** `[activity: frontend-ui]`
+- [x] **T3.3 Remove the subtabs, migrate coupled tests, clean CSS** `[activity: frontend-ui]`
 
   1. Prime:
      - `test/main.debug-logging.test.ts` (L16-24, L110-126), `test/debug-logging.e2e.test.ts` (L20-28, L133, L166) and `test/main.scope-wiring.test.ts` (L37-44): they mock module paths to capture deps.
