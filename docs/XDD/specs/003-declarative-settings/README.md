@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-29 |
-| **Current Phase** | SDD |
+| **Current Phase** | PLAN |
 | **Last Updated** | 2026-11-29 |
 
 ## Documents
@@ -13,7 +13,7 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-11-29 |
-| solution.md | in_progress | |
+| solution.md | completed | Approved 2026-11-29; ADR-1..10 confirmed |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -30,6 +30,8 @@
 | 2026-11-29 | Main page order: header → general options (no heading) → "Rules" (two sub-pages: Import rules, Export rules) → "Audit log" → "Developer" | User choice in PRD review |
 | 2026-11-29 | Numeric General settings use declarative `number` + `validate` (inline error, not saved) instead of silent revert | Native pattern, clearer feedback; units (s, MB) kept via value adapter |
 | 2026-11-29 | PRD approved; continue to SDD | User approval |
+| 2026-11-29 | SDD ADR-1 sync snapshot SettingsModel; ADR-4 Setting-API rule rows; ADR-5 modal wraps existing editors; ADR-8 port Manabi declarative renderer mock | User choice (recommended options) |
+| 2026-11-29 | SDD ADR-2/3/6/9 confirmed; ADR-7 icon = ferry on a wave (Lucide-style SVG); ADR-10 amend spec 001 ADR-10 with dated note | User choice |
 
 ## Context
 
