@@ -26,6 +26,7 @@ export default defineConfig(
 		"dist",
 		"build",
 		"esbuild.config.mjs",
+		"esbuild.shared.mjs",
 		"version-bump.mjs",
 		"versions.json",
 		"vitest.config.ts",
