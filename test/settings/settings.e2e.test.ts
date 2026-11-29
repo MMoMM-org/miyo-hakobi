@@ -65,7 +65,7 @@ async function loadPlugin(opts: { data: unknown; deviceJson?: string }): Promise
 	const setting = { open: vi.fn(), openTabById: vi.fn() };
 	(app as unknown as Record<string, unknown>)["setting"] = setting;
 
-	const plugin = new Hakobi(app, { id: "miyo-hakobi" } as never) as HakobiPlugin;
+	const plugin = new Hakobi(app as never, { id: "miyo-hakobi" } as never) as HakobiPlugin;
 	Object.assign(plugin.manifest, { id: "miyo-hakobi", name: "MiYo Hakobi", version: "9.9.9", dir: PLUGIN_DIR });
 	// Deep copy per load, like Obsidian parsing data.json from disk.
 	const raw = JSON.stringify(opts.data);
@@ -104,6 +104,9 @@ const hasRow = (h: Harness, name: string): boolean => {
 		return false;
 	}
 };
+
+/** The data.json payloads the plugin handed to saveData, in call order. */
+const saveCalls = (l: Loaded): unknown[] => (l.plugin.saveData as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => c[0]);
 
 const deviceState = (l: Loaded): { ruleEnablement: Record<string, boolean> } =>
 	JSON.parse(l.files.get(DEVICE_PATH) ?? "{}") as { ruleEnablement: Record<string, boolean> };
@@ -208,7 +211,7 @@ describe("declarative settings, end to end (spec 003)", () => {
 			const h = await openTab(first.tab);
 			h.typeNumber("Audit retention (days)", 45);
 			await h.flush();
-			const saved = (first.plugin.saveData as unknown as { mock: { calls: unknown[][] } }).mock.calls.at(-1)?.[0];
+			const saved = saveCalls(first).at(-1);
 			expect(saved).toMatchObject({ globalSettings: { auditRetentionDays: 45, perFileTimeoutMs: 30000 } });
 			expect((saved as { rules: unknown[] }).rules).toHaveLength(5);
 
@@ -320,11 +323,11 @@ describe("declarative settings, end to end (spec 003)", () => {
 			expect(changed.mock.calls[1]?.[0]).toMatchObject({ id, name: "Work notes out" });
 
 			// Toggle off: persisted for this device only.
-			const savesBefore = (l.plugin.saveData as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+			const savesBefore = saveCalls(l).length;
 			toggleOf(h.row("Work notes out")).click();
 			await h.flush();
 			expect(deviceState(l).ruleEnablement[id]).toBe(false);
-			expect((l.plugin.saveData as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(savesBefore);
+			expect(saveCalls(l)).toHaveLength(savesBefore);
 			expect(isOn(h.row("Work notes out"))).toBe(false);
 			expect(changed).toHaveBeenCalledTimes(3);
 
@@ -345,7 +348,7 @@ describe("declarative settings, end to end (spec 003)", () => {
 			expect(hasRow(h, "Work notes out")).toBe(false);
 			expect(removed).toHaveBeenCalledWith(id);
 			expect(deviceState(l).ruleEnablement).not.toHaveProperty(id);
-			const lastSave = (l.plugin.saveData as unknown as { mock: { calls: unknown[][] } }).mock.calls.at(-1)?.[0];
+			const lastSave = saveCalls(l).at(-1);
 			expect((lastSave as { rules: unknown[] }).rules).toEqual([]);
 			h.back();
 			expect(pageValue(h.row("Export rules"))).toBe("No rules");
@@ -394,6 +397,7 @@ describe("declarative settings, end to end (spec 003)", () => {
 		it("opens the Hakobi tab root without calling display()", async () => {
 			const l = await loadFixture();
 			const display = vi.spyOn(l.tab, "display");
+			// Like the real modal, openTabById re-opens (re-renders) the tab at its root page.
 			l.setting.openTabById.mockImplementation(() => openSettingTab(l.tab));
 			const h = await openTab(l.tab);
 			h.openPage("Export rules");
