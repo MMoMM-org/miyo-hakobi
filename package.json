@@ -11,6 +11,7 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
+		"vault:seed": "vite-node scripts/seed-test-vault.ts",
 		"test:live": "vitest run --config vitest.live.config.ts",
 		"lint": "eslint . && stylelint styles.css",
 		"lint:css": "stylelint styles.css",
@@ -40,6 +41,7 @@
 		"tslib": "2.4.0",
 		"typescript": "^5.8.3",
 		"typescript-eslint": "8.59.0",
+		"vite-node": "3.2.4",
 		"vitest": "^3.2.1"
 	},
 	"peerDependencies": {

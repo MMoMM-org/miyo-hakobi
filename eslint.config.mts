@@ -36,6 +36,8 @@ export default defineConfig(
 		"test/**/*.test.ts",
 		"test/**/helpers.ts",
 		"test/live/_helpers/**",
+		"test/devvault/**",
+		"scripts/**",
 		"test/fixtures/**",
 		"test/*/.obsidian/**",
 		"claude-docker-home/**",
