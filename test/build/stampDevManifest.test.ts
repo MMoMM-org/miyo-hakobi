@@ -1,6 +1,5 @@
 // stampDevManifest.test.ts — the dev-vault manifest stamp (esbuild.shared.mjs).
 import { describe, it, expect } from "vitest";
-// @ts-expect-error plain .mjs build helper without type declarations
 import { stampDevManifest } from "../../esbuild.shared.mjs";
 
 type Manifest = { id: string; version: string; isDesktopOnly: boolean };

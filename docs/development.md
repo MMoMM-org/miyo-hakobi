@@ -41,9 +41,11 @@ Lifecycle cleanup is testable via the mock's `Plugin._runCleanup()` — simulate
 ## Lint
 
 ```bash
-npm run lint         # eslint with eslint-plugin-obsidianmd rules + stylelint on styles.css
+npm run lint         # eslint with eslint-plugin-obsidianmd rules + stylelint on styles.css + dev-tooling type-check
 npm run lint:css     # stylelint only (CSS browser-compat check)
 ```
+
+The dev tooling (`scripts/`, `test/devvault/`, `test/obsidian/`, `test/build/`, `esbuild.shared.mjs`) is not linted by eslint; `npm run lint` and `npm run typecheck` type-check it with `tsconfig.devtools.json` instead.
 
 The lint config enforces Obsidian-plugin best practices (DOM-listener registration through `registerDomEvent`, prefer `createEl` over `innerHTML`, no direct `document` access where Workspace API exists).
 
