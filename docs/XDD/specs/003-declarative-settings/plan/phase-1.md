@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Foundations"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 1
 ---
@@ -48,7 +48,7 @@ This phase builds the leaf modules and the test infrastructure that the model an
      - The declarative types resolve from `obsidian`. `[ref: SDD/ADR-9]`
      - The release will not be offered to Obsidian < 1.13.1. `[ref: PRD/F9]`
 
-- [ ] **T1.2 Declarative renderer mock and settings harness** `[activity: test-strategy]` `[parallel: true]`
+- [x] **T1.2 Declarative renderer mock and settings harness** `[activity: test-strategy]` `[parallel: true]`
 
   1. Prime:
      - Manabi `test/__mocks__/obsidian/settings.ts` and `test/ui/settings/harness.ts` (in-house).
@@ -119,7 +119,7 @@ This phase builds the leaf modules and the test infrastructure that the model an
   4. Validate: all tests pass; lint clean.
   5. Success: one shared confirmation dialog for purge and delete. `[ref: PRD/F4]` `[ref: PRD/F5]`
 
-- [ ] **T1.7 Phase validation** `[activity: validate]`
+- [x] **T1.7 Phase validation** `[activity: validate]`
 
   - Run `npm run build && npm test && npm run lint`.
   - The existing settings UI is unchanged and still works.
