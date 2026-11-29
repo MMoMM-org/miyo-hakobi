@@ -81,6 +81,7 @@ When implementation requires changes from the specification:
 - 2026-11-29 T2.6: the delete confirmation text is unified for both directions to "Delete rule '{name}'? This cannot be undone." (button "Delete"). Export previously said `Delete export rule "{name}"? …`.
 - 2026-11-29 T2.6: the could-have status warning is implemented: a page entry shows a warning marker when any of its rules is disabled on this device.
 - 2026-11-29 T2.1: notices are finer-grained than the SDD error table: "Couldn't save settings", "Saved, but couldn't reschedule rule '{name}'", "Deleted, but couldn't unschedule rule '{name}'", "Couldn't run rule '{name}'", and "Couldn't refresh settings".
+- 2026-11-29 T3.1+T3.2: done as one unit, because the new tab constructor needs the main.ts wiring for the build to stay green. The debug-logging test migration moved here from T3.3. `setControlValue` syncs from the live settings instead of calling `refresh()`, so control saves don't redraw the tab (SDD Complex Logic). The settings context construction was extracted to `src/settings/buildSettingsContext.ts` to keep main.ts thin.
 - 2026-11-29 T1.4: the `key` field is omitted from ControlKey entries; the record key carries the name (spec review: acceptable, single source of truth).
 
 ## Metadata Reference

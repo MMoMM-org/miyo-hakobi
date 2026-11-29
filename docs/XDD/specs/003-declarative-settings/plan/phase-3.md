@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Tab, wiring and removal of the subtabs"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 3
 ---
@@ -33,7 +33,7 @@ phase: 3
 
 This phase replaces the imperative tab with the declarative one, wires it in `main.ts`, removes the subtab code and CSS, and proves the whole thing end to end.
 
-- [ ] **T3.1 Declarative HakobiSettingsTab** `[activity: frontend-ui]`
+- [x] **T3.1 Declarative HakobiSettingsTab** `[activity: frontend-ui]`
 
   1. Prime: `src/settings/SettingsTab.ts`, `[ref: SDD/Internal API Changes; HakobiSettingsTab]`, `[ref: SDD/Implementation Examples/Test Examples]`.
   2. Test (`test/settings/SettingsTab.test.ts`, rewrite):
@@ -52,7 +52,7 @@ This phase replaces the imperative tab with the declarative one, wires it in `ma
      - No subtab strip. `[ref: PRD/F4]`
      - Declarative only. `[ref: PRD/F9]` `[ref: SDD/CON-2]`
 
-- [ ] **T3.2 main.ts wiring and status-bar link** `[activity: frontend-ui]`
+- [x] **T3.2 main.ts wiring and status-bar link** `[activity: frontend-ui]`
 
   1. Prime: `src/main.ts` L190-216 and L330-450, `src/ui/StatusBar.ts` L30 and L71-77, `test/main.test.ts`, `test/lifecycle/unload.test.ts`, `test/ui/StatusBar.test.ts`.
   2. Test:
