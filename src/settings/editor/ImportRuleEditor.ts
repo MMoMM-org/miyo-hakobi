@@ -29,7 +29,11 @@ export interface ImportRuleEditorDeps {
 	ruleStore: {
 		add(rule: Rule): Promise<Rule[]>;
 		update(id: RuleId, partial: Partial<ImportRule>): Promise<Rule[]>;
+		/** Used to detect a rule deleted elsewhere (e.g. another device) mid-edit. */
+		getById?(id: RuleId): Rule | undefined;
 	};
+	/** Notice sink for the missing-rule guard. */
+	notices?: { transient(message: string): void };
 	deviceStore: {
 		setEnabled(ruleId: RuleId, enabled: boolean): Promise<void>;
 		markCreatedHere(ruleId: RuleId): Promise<void>;
@@ -443,7 +447,15 @@ export class ImportRuleEditor {
 			await this.deps.deviceStore.markCreatedHere(id);
 			onDone(rule);
 		} else {
-			// Edit flow
+			// Edit flow — guard against a rule deleted while the editor was open.
+			if (
+				this.deps.ruleStore.getById !== undefined &&
+				this.deps.ruleStore.getById(existingRule.id) === undefined
+			) {
+				this.deps.notices?.transient("This rule no longer exists");
+				onDone(undefined);
+				return;
+			}
 			const partial: Partial<ImportRule> = {
 				name: state.name,
 				everyMinutes: isNaN(minutes) ? existingRule.everyMinutes : minutes,

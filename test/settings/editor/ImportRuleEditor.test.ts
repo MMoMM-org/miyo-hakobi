@@ -530,4 +530,28 @@ describe("ImportRuleEditor", () => {
 			.calls[0][0] as ImportRule;
 		expect(addedRule.sourcePath).toBe("/users/m/voice/memos");
 	});
+
+	it("edit of a rule that no longer exists shows a notice, skips update/add and calls onDone(undefined)", async () => {
+		const transient = vi.fn();
+		const missingDeps = makeDeps({
+			ruleStore: {
+				add: vi.fn(async (r) => [r]),
+				update: vi.fn(async () => []),
+				getById: vi.fn(() => undefined),
+			},
+			notices: { transient },
+		});
+		const onDone = vi.fn();
+		new ImportRuleEditor(missingDeps).renderForEdit(container, EXISTING_RULE, onDone);
+
+		const saveBtn = container.querySelector<HTMLButtonElement>('button[data-action="save"]')!;
+		expect(saveBtn.disabled).toBe(false);
+		saveBtn.click();
+		await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+		expect(transient).toHaveBeenCalledWith("This rule no longer exists");
+		expect(missingDeps.ruleStore.update).not.toHaveBeenCalled();
+		expect(missingDeps.ruleStore.add).not.toHaveBeenCalled();
+		expect(onDone).toHaveBeenCalledWith(undefined);
+	});
 });

@@ -485,6 +485,62 @@ describe("ExportRuleEditor", () => {
 		expect(saveBtn.disabled, "Save must be disabled when scope check fails").toBe(true);
 	});
 
+	it("shows validateRule errors in [data-role=scope-error] and keeps Save disabled", () => {
+		const editor = new ExportRuleEditor(deps);
+		editor.renderForCreate(container, vi.fn());
+
+		const errorEl = container.querySelector<HTMLElement>('[data-role="scope-error"]');
+		expect(errorEl).not.toBeNull();
+		expect(errorEl!.textContent).toMatch(/^[^:]+: .+/);
+		expect(findButton(container, "Save")!.disabled).toBe(true);
+	});
+
+	it("shows the scope violation text in [data-role=scope-error] and keeps Save disabled", () => {
+		const editor = new ExportRuleEditor(deps);
+		editor.renderForCreate(container, vi.fn());
+
+		const allInputs = Array.from(container.querySelectorAll("input[type=text], input:not([type])")) as HTMLInputElement[];
+		fireInput(allInputs[0], "Bad Rule");
+		fireInput(allInputs[1], "Notes/Projects");
+		fireInput(allInputs[2], "/vault/subfolder");
+		const everyInput = Array.from(container.querySelectorAll("input[type=number]"))[0] as HTMLInputElement;
+		fireInput(everyInput, "30");
+
+		const errorEl = container.querySelector<HTMLElement>('[data-role="scope-error"]')!;
+		expect(errorEl.textContent?.length).toBeGreaterThan(0);
+		expect(findButton(container, "Save")!.disabled).toBe(true);
+	});
+
+	it("clears the error text once the rule is valid", () => {
+		const editor = new ExportRuleEditor(deps);
+		editor.renderForEdit(container, FOLDER_RULE, vi.fn());
+		const errorEl = container.querySelector<HTMLElement>('[data-role="scope-error"]')!;
+		expect(errorEl.textContent).toBe("");
+		expect(findButton(container, "Save")!.disabled).toBe(false);
+	});
+
+	it("edit of a rule that no longer exists shows a notice, skips update/add and calls onDone(undefined)", async () => {
+		const transient = vi.fn();
+		deps = makeDeps({
+			ruleStore: {
+				add: vi.fn(async (rule: Rule) => [rule]),
+				update: vi.fn(async () => []),
+				getById: vi.fn(() => undefined),
+			},
+			notices: { transient },
+		});
+		const onDone = vi.fn();
+		new ExportRuleEditor(deps).renderForEdit(container, FOLDER_RULE, onDone);
+
+		findButton(container, "Save")!.click();
+		await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+		expect(transient).toHaveBeenCalledWith("This rule no longer exists");
+		expect(deps.ruleStore.update).not.toHaveBeenCalled();
+		expect(deps.ruleStore.add).not.toHaveBeenCalled();
+		expect(onDone).toHaveBeenCalledWith(undefined);
+	});
+
 	// -------------------------------------------------------------------------
 	// T11: Cancel calls onDone(undefined) without persistence
 	// -------------------------------------------------------------------------

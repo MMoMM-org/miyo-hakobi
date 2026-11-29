@@ -354,6 +354,7 @@ export default class HakobiPlugin extends Plugin {
       pluginDir: pluginDirAbs,
       chooseFsFolder,
       chooseVaultFolder,
+      notices: Notices,
     });
 
     const exportRuleEditor = new ExportRuleEditor({
@@ -363,6 +364,7 @@ export default class HakobiPlugin extends Plugin {
       pluginDir: pluginDirAbs,
       chooseFsFolder,
       chooseVaultFolder,
+      notices: Notices,
     });
 
     // ------------------------------------------------------------------
