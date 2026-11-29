@@ -417,7 +417,7 @@ export default class HakobiPlugin extends Plugin {
     });
 
     // ------------------------------------------------------------------
-    // 19. HeaderSection — always gets containerEl from SettingsTab.render()
+    // 19. HeaderSection — the target container is passed to render()
     //
     // The hanko image is inlined into main.js by esbuild's dataurl loader,
     // so no runtime asset-path plumbing is needed here. Required for BRAT /
@@ -426,12 +426,6 @@ export default class HakobiPlugin extends Plugin {
     // ------------------------------------------------------------------
     const headerSection = new HeaderSection({
       plugin: this,
-      // containerEl is supplied by SettingsTab when it calls render(containerEl);
-      // this placeholder element satisfies the type contract and is never rendered
-      // into — SettingsTab always passes the real target via render(containerEl).
-      // `activeWindow` is an Obsidian runtime global; fall back to `window` in
-      // test environments (jsdom) where activeWindow is not defined.
-      containerEl: (typeof activeWindow !== "undefined" ? activeWindow : window).document.createElement("div"),
     });
 
     // ------------------------------------------------------------------
