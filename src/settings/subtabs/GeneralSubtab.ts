@@ -13,6 +13,7 @@
 
 import { Setting } from "obsidian";
 import type { GlobalSettings } from "../../types/index";
+import { DEBUG_LOGGING_DESC } from "../definitions/developer";
 
 // ---------------------------------------------------------------------------
 // Deps interface
@@ -22,10 +23,6 @@ import type { GlobalSettings } from "../../types/index";
 type NumericSettingKey = {
 	[K in keyof GlobalSettings]: GlobalSettings[K] extends number ? K : never;
 }[keyof GlobalSettings];
-
-// Copy for the Developer section toggle (spec 002, UX section). Kept verbatim.
-const DEBUG_LOGGING_DESC =
-	"Write per-run details to the developer console (off by default). Requires the developer tools Verbose log level. Load events and a daily summary are always written at that level; errors always show.";
 
 export interface GeneralSubtabDeps {
 	ruleStore: {
