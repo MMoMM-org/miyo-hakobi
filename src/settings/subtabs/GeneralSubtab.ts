@@ -256,74 +256,8 @@ export class GeneralSubtab {
 }
 
 // ---------------------------------------------------------------------------
-// ConfirmModal — tiny Obsidian Modal subclass usable as the production `confirm`
-// seam. Import Modal from obsidian; production main.ts wires this as:
-//
-//   confirm: (msg) => new ConfirmModal(app, msg).show()
-//
-// The subtab itself accepts `confirm` as a function — ConfirmModal is a
-// convenience export for production wiring; tests never import it.
+// ConfirmModal moved to src/ui/ConfirmModal.ts (T1.6). Re-exported here until
+// Phase 3 deletes this subtab file.
 // ---------------------------------------------------------------------------
 
-// Importing Modal here so the class is available for production wiring without
-// requiring callers to import from two places.
-import { Modal } from "obsidian";
-import type { App } from "obsidian";
-
-export class ConfirmModal extends Modal {
-	private readonly message: string;
-	private resolve!: (value: boolean) => void;
-	readonly result: Promise<boolean>;
-
-	constructor(app: App, message: string) {
-		super(app);
-		this.message = message;
-		this.result = new Promise<boolean>((res) => {
-			this.resolve = res;
-		});
-	}
-
-	/**
-	 * Opens the modal and returns a Promise that resolves with the user's choice.
-	 * Named `show()` rather than `open()` to avoid the no-misused-promises
-	 * lint error that arises from overriding a void-returning base method with
-	 * a Promise-returning override. Production wiring calls `modal.show()`.
-	 */
-	show(): Promise<boolean> {
-		this.open();
-		return this.result;
-	}
-
-	onOpen(): void {
-		this.contentEl.empty();
-
-		const p = this.contentEl.ownerDocument.createElement("p");
-		p.textContent = this.message;
-		this.contentEl.appendChild(p);
-
-		const row = this.contentEl.ownerDocument.createElement("div");
-		this.contentEl.appendChild(row);
-
-		const confirmBtn = this.contentEl.ownerDocument.createElement("button");
-		confirmBtn.textContent = "Purge";
-		confirmBtn.classList.add("mod-warning");
-		confirmBtn.addEventListener("click", () => {
-			this.resolve(true);
-			this.close();
-		});
-		row.appendChild(confirmBtn);
-
-		const cancelBtn = this.contentEl.ownerDocument.createElement("button");
-		cancelBtn.textContent = "Cancel";
-		cancelBtn.addEventListener("click", () => {
-			this.resolve(false);
-			this.close();
-		});
-		row.appendChild(cancelBtn);
-	}
-
-	onClose(): void {
-		// If the user closes via ESC / backdrop, resolve false so the Promise settles.
-		this.resolve(false);
-	}
-}
+export { ConfirmModal } from "../../ui/ConfirmModal";
