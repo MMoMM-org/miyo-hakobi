@@ -16,7 +16,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 // ── Import mocked Obsidian deps (hoisted before the plugin) ──────────────────
-import { App, Plugin } from "obsidian";
+import { App, Plugin, addIcon } from "obsidian";
 
 // ── Module under test ────────────────────────────────────────────────────────
 // We do NOT mock the real Phase 1-3 implementations; the obsidian mock and jsdom
@@ -79,6 +79,98 @@ describe("HakobiPlugin", () => {
     expect(plugin.addSettingTab).toHaveBeenCalledTimes(1);
     const [tab] = (plugin.addSettingTab as ReturnType<typeof vi.fn>).mock.calls[0] as [unknown];
     expect(tab).toBeInstanceOf(HakobiSettingsTab);
+  });
+
+  // T3.2: icon registered before the tab is added
+  it("registers the Hakobi icon before addSettingTab", async () => {
+    const { HAKOBI_ICON_ID } = await import("../src/settings/icon");
+    vi.mocked(addIcon).mockClear();
+    const plugin = await makePlugin();
+    await plugin.onload();
+    const iconCall = vi.mocked(addIcon).mock.calls.findIndex((c) => c[0] === HAKOBI_ICON_ID);
+    expect(iconCall).toBeGreaterThanOrEqual(0);
+    const iconOrder = vi.mocked(addIcon).mock.invocationCallOrder[iconCall] ?? Infinity;
+    const tabOrder = (plugin.addSettingTab as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0] ?? -1;
+    expect(iconOrder).toBeLessThan(tabOrder);
+  });
+
+  // T3.2: getSettingDefinitions runs inside addSettingTab, so the model must be loaded first
+  it("awaits SettingsModel.load() before addSettingTab", async () => {
+    const { SettingsModel } = await import("../src/settings/SettingsModel");
+    const orig = SettingsModel.prototype.load;
+    let loaded = false;
+    const loadSpy = vi.spyOn(SettingsModel.prototype, "load").mockImplementation(async function (this: InstanceType<typeof SettingsModel>) {
+      await new Promise((r) => setTimeout(r, 0));
+      await orig.call(this);
+      loaded = true;
+    });
+    const plugin = await makePlugin();
+    let loadedAtAdd: boolean | undefined;
+    (plugin.addSettingTab as ReturnType<typeof vi.fn>).mockImplementation(() => {
+      loadedAtAdd = loaded;
+    });
+    await plugin.onload();
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+    expect(loadedAtAdd).toBe(true);
+    loadSpy.mockRestore();
+  });
+
+  // T3.2: setControlValue goes through main's save wrapper
+  it("tab.setControlValue updates globalSettings, persists, and triggers the rotation check", async () => {
+    const { Rotation } = await import("../src/audit/Rotation");
+    const plugin = await makePlugin();
+    await plugin.onload();
+    const rotateSpy = vi.spyOn(Rotation.prototype, "checkAndRotate").mockResolvedValue(undefined as never);
+    const [tab] = (plugin.addSettingTab as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      { setControlValue(k: string, v: unknown): Promise<void>; getControlValue(k: string): unknown },
+    ];
+    (plugin.saveData as ReturnType<typeof vi.fn>).mockClear();
+
+    await tab.setControlValue("auditRetentionDays", 7);
+
+    const gs = (plugin as unknown as { globalSettings: { auditRetentionDays: number; auditMaxBytes: number } }).globalSettings;
+    expect(gs.auditRetentionDays).toBe(7);
+    expect(plugin.saveData).toHaveBeenCalledTimes(1);
+    const saved = (plugin.saveData as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as { globalSettings: { auditRetentionDays: number } };
+    expect(saved.globalSettings.auditRetentionDays).toBe(7);
+    expect(rotateSpy).toHaveBeenCalledWith({ maxBytes: gs.auditMaxBytes, retentionDays: 7 });
+    expect(tab.getControlValue("auditRetentionDays")).toBe(7);
+    rotateSpy.mockRestore();
+  });
+
+  // T3.2 / ADR-6: status-bar click opens the tab root without display()
+  it("status-bar click calls setting.open() + openTabById('miyo-hakobi') and never display()", async () => {
+    const plugin = await makePlugin();
+    const setting = { open: vi.fn(), openTabById: vi.fn() };
+    (plugin.app as unknown as Record<string, unknown>)["setting"] = setting;
+    await plugin.onload();
+    const [tab] = (plugin.addSettingTab as ReturnType<typeof vi.fn>).mock.calls[0] as [{ display(): void }];
+    const displaySpy = vi.spyOn(tab, "display");
+    const statusEl = (plugin.addStatusBarItem as ReturnType<typeof vi.fn>).mock.results[0]?.value as HTMLElement;
+
+    statusEl.click();
+
+    expect(setting.open).toHaveBeenCalledTimes(1);
+    expect(setting.openTabById).toHaveBeenCalledWith("miyo-hakobi");
+    expect(setting.open.mock.invocationCallOrder[0]).toBeLessThan(setting.openTabById.mock.invocationCallOrder[0] ?? 0);
+    expect(displaySpy).not.toHaveBeenCalled();
+  });
+
+  it("status-bar click is a no-op when app.setting is absent", async () => {
+    const plugin = await makePlugin();
+    await plugin.onload();
+    const statusEl = (plugin.addStatusBarItem as ReturnType<typeof vi.fn>).mock.results[0]?.value as HTMLElement;
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent): void => {
+      errors.push(e.error);
+    };
+    window.addEventListener("error", onError);
+    try {
+      expect(() => statusEl.click()).not.toThrow();
+    } finally {
+      window.removeEventListener("error", onError);
+    }
+    expect(errors).toEqual([]);
   });
 
   // T3.11-3: addStatusBarItem called at least once

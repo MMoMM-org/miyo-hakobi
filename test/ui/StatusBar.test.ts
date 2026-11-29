@@ -81,11 +81,9 @@ function makeAugmentedEl(): HTMLElement {
 // Test setup
 // ---------------------------------------------------------------------------
 
-type SettingsSubtab = "general" | "import" | "export";
-
 function makeDeps() {
 	const el = makeAugmentedEl();
-	const openSettings = vi.fn<[SettingsSubtab], void>();
+	const openSettings = vi.fn<[], void>();
 	const deps = {
 		plugin: {
 			addStatusBarItem: vi.fn(() => el),
@@ -210,17 +208,25 @@ describe("StatusBar", () => {
 		expect(el.classList.contains("mod-idle")).toBe(true);
 	});
 
-	// T9 — click calls openSettings('general')
-	it("clicking the element calls openSettings('general')", () => {
+	// T9 — click calls openSettings() with no argument (ADR-6)
+	it("clicking the element calls openSettings() with no argument", () => {
 		el.click();
-		expect(openSettings).toHaveBeenCalledWith("general");
+		expect(openSettings).toHaveBeenCalledTimes(1);
+		expect(openSettings.mock.calls[0]).toEqual([]);
 	});
 
 	// T10 — click while in mod-failed: clears failed AND calls openSettings
 	it("clicking while in mod-failed clears failed state and calls openSettings", () => {
 		statusBar.setFailed("err");
+		let failedWhenOpened: boolean | undefined;
+		openSettings.mockImplementation(() => {
+			failedWhenOpened = el.classList.contains("mod-failed");
+		});
 		el.click();
-		expect(openSettings).toHaveBeenCalledWith("general");
+		// The failed state is cleared before settings open.
+		expect(failedWhenOpened).toBe(false);
+		expect(openSettings).toHaveBeenCalledTimes(1);
+		expect(openSettings.mock.calls[0]).toEqual([]);
 		expect(el.classList.contains("mod-failed")).toBe(false);
 		expect(el.classList.contains("mod-idle")).toBe(true);
 	});

@@ -3,29 +3,19 @@
 // WHY this file exists:
 // The logger gate is only useful if main.ts registers the live settings value
 // as its source, keeps load/unload lines visible with the switch off, and
-// clears the source on unload. The General save wrapper is a local in main.ts,
-// so its constructor deps are captured to drive the live flip without the UI.
+// clears the source on unload. The save wrapper is a local in main.ts, so the
+// live flip is driven through the registered tab's setControlValue seam.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { App, Plugin } from "obsidian";
 import { log, setDebugSource } from "../src/util/logger";
 import type { GlobalSettings } from "../src/types/index";
 
-const captured: Record<string, Record<string, unknown>> = {};
-
-vi.mock("../src/settings/subtabs/GeneralSubtab", async (orig) => {
-  const m = await orig<typeof import("../src/settings/subtabs/GeneralSubtab")>();
-  const Orig = m.GeneralSubtab as unknown as new (deps: Record<string, unknown>) => object;
-  return {
-    ...m,
-    GeneralSubtab: class extends Orig {
-      constructor(deps: Record<string, unknown>) {
-        super(deps);
-        captured["GeneralSubtab"] = deps;
-      }
-    },
-  };
-});
+/** The registered settings tab: the user-facing seam for the debug switch. */
+function settingsTab(plugin: Plugin): { setControlValue(key: string, value: unknown): Promise<void> } {
+  const calls = (plugin.addSettingTab as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+  return calls[0]?.[0] as { setControlValue(key: string, value: unknown): Promise<void> };
+}
 
 type TestPlugin = InstanceType<typeof import("../src/main").default> & Plugin;
 
@@ -63,7 +53,6 @@ describe("HakobiPlugin debug logging wiring (#18)", () => {
   let unloaded = false;
 
   beforeEach(() => {
-    delete captured["GeneralSubtab"];
     spy = vi.spyOn(console, "debug").mockImplementation(() => undefined);
   });
 
@@ -105,25 +94,19 @@ describe("HakobiPlugin debug logging wiring (#18)", () => {
     expect(debugLines(spy)).toContain("probe-on");
   });
 
-  it("flipping the switch through the captured save wrapper takes effect without reload", async () => {
+  it("flipping the switch through tab.setControlValue takes effect without reload", async () => {
     plugin = await loadPlugin();
-    const deps = captured["GeneralSubtab"] as unknown as {
-      ruleStore: {
-        loadGlobalSettings: () => Promise<GlobalSettings>;
-        saveGlobalSettings: (s: GlobalSettings) => Promise<void>;
-      };
-    };
-    const current = await deps.ruleStore.loadGlobalSettings();
+    const tab = settingsTab(plugin);
     spy.mockClear();
     log.debug("before-flip");
     expect(debugLines(spy)).not.toContain("before-flip");
 
-    await deps.ruleStore.saveGlobalSettings({ ...current, debugLogging: true });
+    await tab.setControlValue("debugLogging", true);
     spy.mockClear();
     log.debug("after-flip");
     expect(debugLines(spy)).toContain("after-flip");
 
-    await deps.ruleStore.saveGlobalSettings({ ...current, debugLogging: false });
+    await tab.setControlValue("debugLogging", false);
     spy.mockClear();
     log.debug("after-flip-back");
     expect(debugLines(spy)).not.toContain("after-flip-back");
