@@ -1,3 +1,9 @@
+## [0.2.5](https://github.com/MMoMM-org/miyo-hakobi/compare/0.2.4...0.2.5) (2026-11-29)
+
+### Bug Fixes
+
+* **main:** derive fallback plugin dir from vault.configDir; bump eslint-plugin-obsidianmd to 0.6.0 ([#32](https://github.com/MMoMM-org/miyo-hakobi/issues/32)) ([cb06f88](https://github.com/MMoMM-org/miyo-hakobi/commit/cb06f88e157391bf85082663b4c118ddd106aece))
+
 ## [0.2.4](https://github.com/MMoMM-org/miyo-hakobi/compare/0.2.3...0.2.4) (2026-11-27)
 
 
