@@ -506,3 +506,84 @@ describe("DeviceStore — path is a sibling of data.json, not nested inside it",
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// enablementSnapshot() — read accessor (T1.3)
+// ---------------------------------------------------------------------------
+
+describe("DeviceStore.enablementSnapshot", () => {
+  it("returns {} when device.json does not exist (and initialises it)", async () => {
+    const { store } = makeAdapter();
+    const ds = new DeviceStore({
+      adapter: makeSpy(store),
+      pluginDataDir: PLUGIN_DATA_DIR,
+      randomUUID: () => FIXED_UUID,
+    });
+
+    expect(await ds.enablementSnapshot()).toEqual({});
+  });
+
+  it("returns the stored enablement flags", async () => {
+    const { store } = makeAdapter();
+    const ds = new DeviceStore({
+      adapter: makeSpy(store),
+      pluginDataDir: PLUGIN_DATA_DIR,
+      randomUUID: () => FIXED_UUID,
+    });
+    await ds.setEnabled(RULE_ID_A, true);
+    await ds.setEnabled(RULE_ID_B, false);
+
+    expect(await ds.enablementSnapshot()).toEqual({
+      [RULE_ID_A]: true,
+      [RULE_ID_B]: false,
+    });
+  });
+
+  it("does not write to device.json when the file already exists", async () => {
+    const { store } = makeAdapter();
+    store.set(
+      DEVICE_JSON_PATH,
+      JSON.stringify({ schemaVersion: 1, deviceId: "existing-id", ruleEnablement: { [RULE_ID_A]: true } }),
+    );
+    const spy = makeSpy(store);
+    const ds = new DeviceStore({ adapter: spy, pluginDataDir: PLUGIN_DATA_DIR });
+
+    expect(await ds.enablementSnapshot()).toEqual({ [RULE_ID_A]: true });
+    expect(spy.write).not.toHaveBeenCalled();
+  });
+
+  it("returns a copy: mutating the snapshot does not change the store", async () => {
+    const { store } = makeAdapter();
+    const ds = new DeviceStore({
+      adapter: makeSpy(store),
+      pluginDataDir: PLUGIN_DATA_DIR,
+      randomUUID: () => FIXED_UUID,
+    });
+    await ds.setEnabled(RULE_ID_A, true);
+
+    const snap = (await ds.enablementSnapshot()) as Record<RuleId, boolean>;
+    snap[RULE_ID_B] = true;
+    delete snap[RULE_ID_A];
+
+    expect(await ds.enablementSnapshot()).toEqual({ [RULE_ID_A]: true });
+    expect(await ds.isEnabled(RULE_ID_B)).toBe(false);
+  });
+
+  it("re-initialises and returns {} when device.json is corrupt", async () => {
+    const { store } = makeAdapter();
+    store.set(DEVICE_JSON_PATH, "{ corrupt");
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const ds = new DeviceStore({
+      adapter: makeSpy(store),
+      pluginDataDir: PLUGIN_DATA_DIR,
+      randomUUID: () => FIXED_UUID,
+    });
+
+    expect(await ds.enablementSnapshot()).toEqual({});
+    expect(warnSpy).toHaveBeenCalled();
+    const persisted = JSON.parse(store.get(DEVICE_JSON_PATH)!) as { deviceId: string };
+    expect(persisted.deviceId).toBe(FIXED_UUID);
+
+    warnSpy.mockRestore();
+  });
+});

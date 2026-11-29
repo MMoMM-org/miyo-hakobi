@@ -13,6 +13,7 @@
 //   update(id, partial)     → Promise<Rule[]>
 //   remove(id)              → Promise<Rule[]>
 //   getById(id)             → Rule | undefined
+//   list()                  → readonly Rule[]  (sync copy of the cache)
 //   loadGlobalSettings()    → Promise<GlobalSettings>
 //   saveGlobalSettings(s)   → Promise<void>
 //
@@ -171,6 +172,17 @@ export class RuleStore {
 
 	getById(id: RuleId): Rule | undefined {
 		return this._rules.find((r) => r.id === id);
+	}
+
+	/**
+	 * Synchronous snapshot of the cached rules, as loaded by the most recent
+	 * load()/loadGlobalSettings() or mutated by add/update/remove/save.
+	 *
+	 * Returns a shallow copy, so mutating the returned array never changes the
+	 * store. Empty before the first load. Does not touch the adapter.
+	 */
+	list(): readonly Rule[] {
+		return [...this._rules];
 	}
 
 	// -------------------------------------------------------------------------
