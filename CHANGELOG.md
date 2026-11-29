@@ -1,3 +1,9 @@
+## [0.3.0](https://github.com/MMoMM-org/miyo-hakobi/compare/0.2.5...0.3.0) (2026-11-29)
+
+### Features
+
+* debug logging switch, quiet default console and daily summary ([#18](https://github.com/MMoMM-org/miyo-hakobi/issues/18)) ([#24](https://github.com/MMoMM-org/miyo-hakobi/issues/24)) ([2e4c4e2](https://github.com/MMoMM-org/miyo-hakobi/commit/2e4c4e26321b43e15a516b39b000e01f3d3d2d01))
+
 ## [0.2.5](https://github.com/MMoMM-org/miyo-hakobi/compare/0.2.4...0.2.5) (2026-11-29)
 
 ### Bug Fixes
