@@ -50,6 +50,20 @@ jobs:
                   GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
               run: npx semantic-release
 
+            # Fails the run when a release-worthy feat/fix commit landed since
+            # the last tag but semantic-release cut no release, i.e. the
+            # commit-analyzer config silently dropped it.
+            - name: Guard against silently-dropped releases
+              run: |
+                  LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+                  RANGE="${LAST_TAG:+$LAST_TAG..}HEAD"
+                  if git log "$RANGE" --format='%s' | grep -qE '^(feat|fix)(\(.+\))?!?:'; then
+                      echo "::error::Release-worthy feat/fix commit(s) present since ${LAST_TAG:-<root>} but no release was cut — likely a commit-analyzer preset/config drop."
+                      git log "$RANGE" --format='  %s' | grep -E '^  (feat|fix)(\(.+\))?!?:'
+                      exit 1
+                  fi
+                  echo "Release guard OK."
+
             - name: Attest build artifacts
               # Attestations are unavailable for private user-owned repos.
               if: github.event.repository.private == false && hashFiles('build/main.js') != ''
