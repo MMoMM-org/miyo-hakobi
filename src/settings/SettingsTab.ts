@@ -5,7 +5,8 @@
  * Obsidian 1.13 renders and searches a tab from `getSettingDefinitions()`.
  * This class only composes the pure definition builders over the synchronous
  * SettingsModel snapshot, sets the sidebar icon, and maps control values
- * through the CONTROL_KEYS table to the main.ts save wrapper. It does not
+ * through the CONTROL_KEYS table to the main.ts save wrapper. Structural
+ * changes re-render via model.onChange; control changes only sync the snapshot. It does not
  * override `display()`: the host renders the definitions itself (SDD ADR-1,
  * ADR-2, CON-2).
  *
@@ -76,7 +77,9 @@ export class HakobiSettingsTab extends PluginSettingTab {
 		const entry: AnyControlKey = CONTROL_KEYS[key];
 		try {
 			await ctx.saveGlobalSettings(entry.fromDisplay(model.globalSettings, value as never));
-			await model.refresh();
+			// No refresh()/update(): a control change alters no structure, and a
+			// re-render would steal focus from the field being edited (SDD).
+			model.syncGlobalSettings();
 		} catch (err) {
 			log.error("Couldn't save settings", err);
 			const reason = err instanceof Error ? err.message : String(err);

@@ -57,6 +57,15 @@ export class SettingsModel {
 		if (await this.readSnapshot()) this.onChange();
 	}
 
+	/**
+	 * Re-reads global settings into the snapshot without onChange. Control
+	 * changes alter no structure, so the tab must not re-render (focus stays
+	 * in the edited field; SDD Complex Logic).
+	 */
+	syncGlobalSettings(): void {
+		this.globals = this.deps.getGlobalSettings();
+	}
+
 	rules(direction: "import" | "export"): readonly Rule[] {
 		return this.ruleList.filter((r) => r.direction === direction);
 	}
@@ -133,11 +142,12 @@ export class SettingsModel {
 	 */
 	private async readSnapshot(): Promise<boolean> {
 		const token = ++this.readSeq;
-		const globals = this.deps.getGlobalSettings();
 		const rules = this.deps.ruleStore.list();
 		const enablement = await this.deps.deviceStore.enablementSnapshot();
 		if (token !== this.readSeq) return false;
-		this.globals = globals;
+		// Read after the await: the getter is live, so a syncGlobalSettings()
+		// during the await is never overwritten with an older object.
+		this.globals = this.deps.getGlobalSettings();
 		this.ruleList = rules;
 		this.enablement = enablement;
 		return true;

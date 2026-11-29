@@ -186,16 +186,21 @@ describe("HakobiSettingsTab control values", () => {
 		expect(setup().tab.getControlValue("nope")).toBeUndefined();
 	});
 
-	it("setControlValue saves the converted settings, then refreshes the model", async () => {
+	it("setControlValue saves the converted settings and syncs the snapshot without update()", async () => {
 		const { tab, model, saveGlobalSettings } = setup();
 		await model.load();
-		const refresh = vi.spyOn(model, "refresh");
+		const sync = vi.spyOn(model, "syncGlobalSettings");
+		const update = vi.spyOn(tab, "update");
+		const onChange = vi.spyOn(model, "onChange");
 		await tab.setControlValue("perFileTimeoutSec", 30);
 		expect(saveGlobalSettings).toHaveBeenCalledWith({ ...DEFAULT_GLOBAL_SETTINGS, perFileTimeoutMs: 30_000 });
-		expect(refresh).toHaveBeenCalledTimes(1);
-		expect(saveGlobalSettings.mock.invocationCallOrder[0]).toBeLessThan(refresh.mock.invocationCallOrder[0] ?? 0);
+		expect(sync).toHaveBeenCalledTimes(1);
+		expect(saveGlobalSettings.mock.invocationCallOrder[0]).toBeLessThan(sync.mock.invocationCallOrder[0] ?? 0);
 		expect(model.globalSettings.perFileTimeoutMs).toBe(30_000);
 		expect(tab.getControlValue("perFileTimeoutSec")).toBe(30);
+		// Control changes alter no structure: no re-render, so focus stays in the field (SDD).
+		expect(update).not.toHaveBeenCalled();
+		expect(onChange).not.toHaveBeenCalled();
 	});
 
 	it("setControlValue converts the toggle value", async () => {

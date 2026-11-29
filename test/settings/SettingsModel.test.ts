@@ -60,6 +60,19 @@ describe("SettingsModel", () => {
 	});
 	afterEach(() => errSpy.mockRestore());
 
+	it("syncGlobalSettings re-reads global settings synchronously without onChange", async () => {
+		const { model, deps, onChange } = setup();
+		await model.load();
+		const next = { debugLogging: true } as unknown as GlobalSettings;
+		const listCalls = deps.ruleStore.list.mock.calls.length;
+		(deps as { getGlobalSettings: () => GlobalSettings }).getGlobalSettings = () => next;
+		const result: unknown = model.syncGlobalSettings();
+		expect(result).toBeUndefined();
+		expect(model.globalSettings).toBe(next);
+		expect(onChange).not.toHaveBeenCalled();
+		expect(deps.ruleStore.list.mock.calls.length).toBe(listCalls);
+	});
+
 	it("load fills settings, rules by direction and enablement (absent -> false)", async () => {
 		const { model, gs } = setup();
 		await model.load();

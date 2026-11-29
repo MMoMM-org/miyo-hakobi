@@ -47,6 +47,7 @@ import { confirmDeleteRule } from "./settings/definitions/rules";
 import { ImportRuleEditor } from "./settings/editor/ImportRuleEditor";
 import { ExportRuleEditor } from "./settings/editor/ExportRuleEditor";
 import { RuleEditorModal } from "./settings/editor/RuleEditorModal";
+import { buildOpenEditor } from "./settings/openEditor";
 import { validateRuleAtRunTime } from "./domain/scope";
 import { log, setDebugSource } from "./util/logger";
 
@@ -363,10 +364,11 @@ export default class HakobiPlugin extends Plugin {
       notices: Notices,
       confirm: (msg, confirmLabel) =>
         new ConfirmModal(this.app, msg, { confirmLabel }).show(),
-      openEditor: async (direction, rule) => {
-        const saved = await RuleEditorModal.open(this.app, direction, ruleEditors, rule);
-        await settingsModel.actions.afterEditorSave(saved);
-      },
+      openEditor: buildOpenEditor({
+        open: (direction, rule) => RuleEditorModal.open(this.app, direction, ruleEditors, rule),
+        afterEditorSave: (saved) => settingsModel.actions.afterEditorSave(saved),
+        notices: Notices,
+      }),
       confirmDelete: (rule) => confirmDeleteRule(settingsContext, rule),
       saveGlobalSettings,
       audit: {
