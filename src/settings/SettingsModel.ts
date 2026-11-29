@@ -30,15 +30,19 @@ export interface SettingsModelDeps {
 }
 
 export class SettingsModel {
-	globalSettings: GlobalSettings;
 	/** Set by the settings tab to `() => tab.update()`. */
 	onChange: () => void = () => {};
 
+	private globals: GlobalSettings;
 	private ruleList: readonly Rule[] = [];
 	private enablement: Readonly<Record<RuleId, boolean>> = {};
 
 	constructor(private readonly deps: SettingsModelDeps) {
-		this.globalSettings = deps.getGlobalSettings();
+		this.globals = deps.getGlobalSettings();
+	}
+
+	get globalSettings(): GlobalSettings {
+		return this.globals;
 	}
 
 	async load(): Promise<void> {
@@ -84,7 +88,7 @@ export class SettingsModel {
 			try {
 				await this.deps.scheduler.runOnce(rule.id, { dryRun });
 			} catch (err) {
-				this.report(err);
+				this.report(err, `Couldn't run rule '${rule.name}'`);
 			}
 		},
 	};
@@ -94,19 +98,19 @@ export class SettingsModel {
 		try {
 			await write();
 		} catch (err) {
-			this.report(err);
+			this.report(err, "Couldn't save settings");
 		}
 		await this.refresh();
 	}
 
-	private report(err: unknown): void {
+	private report(err: unknown, message: string): void {
 		log.error("Settings action failed", err);
 		const reason = err instanceof Error ? err.message : String(err);
-		this.deps.notices.transient(`Couldn't save settings: ${reason}`);
+		this.deps.notices.transient(`${message}: ${reason}`);
 	}
 
 	private async readSnapshot(): Promise<void> {
-		this.globalSettings = this.deps.getGlobalSettings();
+		this.globals = this.deps.getGlobalSettings();
 		this.ruleList = this.deps.ruleStore.list();
 		this.enablement = await this.deps.deviceStore.enablementSnapshot();
 	}

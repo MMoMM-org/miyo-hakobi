@@ -164,7 +164,7 @@ describe("SettingsModel", () => {
 		deps.scheduler.runOnce.mockRejectedValueOnce(new Error("nope"));
 		await model.actions.runOnce(imp, false);
 		expect(errSpy).toHaveBeenCalled();
-		expect(deps.notices.transient).toHaveBeenCalledWith("Couldn't save settings: nope");
+		expect(deps.notices.transient).toHaveBeenCalledWith("Couldn't run rule 'Imp': nope");
 		expect(onChange).not.toHaveBeenCalled();
 	});
 });
