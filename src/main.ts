@@ -84,10 +84,10 @@ export default class HakobiPlugin extends Plugin {
     };
     const vaultRoot = adapter.getBasePath();
     // this.manifest.dir is the vault-relative plugin directory, e.g.
-    // ".obsidian/plugins/miyo-hakobi". adapter.getFullPath resolves a
+    // "<configDir>/plugins/miyo-hakobi". adapter.getFullPath resolves a
     // vault-adapter-relative path to an absolute FS path (available on
     // Obsidian's FileSystemAdapter). Fall back to joining vaultRoot manually.
-    const pluginDataDir = this.manifest.dir ?? `.obsidian/plugins/${this.manifest.id}`;
+    const pluginDataDir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
     const resolvePluginPath = (rel: string): string => {
       if (adapter.getFullPath) {
         return adapter.getFullPath(`${pluginDataDir}/${rel}`);
