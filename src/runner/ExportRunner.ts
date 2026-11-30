@@ -43,7 +43,7 @@ import {
   writeFsBinaryAtomic,
 } from "./AtomicWriter";
 import { mapScopeViolationToErrorCode } from "./errorCodeMapping";
-import { type RunStats, EMPTY_STATS, tally } from "./RunStats";
+import { type RunStats, EMPTY_STATS, computeRuleDecision, tally } from "./RunStats";
 
 // ---------------------------------------------------------------------------
 // Deps shape (constructor DI)
@@ -555,16 +555,4 @@ function computeDestSubPath(
   }
   const subDir = sourceRel.slice(0, lastSlash);
   return `${subDir}/${sanitizedName}`;
-}
-
-/** Compute the rule-level summary decision from per-file decisions. */
-function computeRuleDecision(decisions: Decision[]): Decision {
-  if (decisions.length === 0) return "rule-ok";
-  const okCount = decisions.filter((d) => d === "ok").length;
-  const failCount = decisions.filter(
-    (d) => d === "error" || d === "rejected",
-  ).length;
-  if (failCount === 0) return "rule-ok";
-  if (okCount > 0) return "rule-partial";
-  return "rule-failed";
 }
