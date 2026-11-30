@@ -14,11 +14,9 @@ One file per calendar month, named after the month's UTC year and month (e.g. `2
 
 ## Format
 
-Newline-delimited JSON. Each line is one entry — a complete JSON object, terminated by `\n`. Two entry shapes:
+Newline-delimited JSON. Each line is one entry — a complete JSON object, terminated by `\n`. A rule run writes two kinds of entries: one **per-file entry** for every file the runner considered, then one **rule-level entry** at the end.
 
 ### Per-file entry
-
-One entry per file that the runner considered.
 
 ```json
 {
@@ -27,17 +25,37 @@ One entry per file that the runner considered.
   "ruleName": "Voice memos",
   "direction": "import",
   "operation": "copy",
-  "decision": "written",
+  "decision": "ok",
   "sourcePathRelative": "memo-2026-05-06-08-22.m4a",
   "destinationPathRelative": "Inbox/Voice/memo-2026-05-06-08-22.m4a",
-  "bytesTransferred": 1843204,
-  "durationMs": 78
+  "bytesTransferred": 1843204
 }
 ```
 
-### Run-summary entry
+A skipped or failed file carries an `errorCode` and no `bytesTransferred`:
 
-One entry per run, written at the end. Aggregates the per-file decisions for that tick.
+```json
+{
+  "timestamp": "2026-05-06T08:23:11.430Z",
+  "ruleId": "rule-id-a",
+  "ruleName": "Voice memos",
+  "direction": "import",
+  "operation": "skip",
+  "decision": "skipped",
+  "sourcePathRelative": "memo-2026-05-06-08-23.m4a",
+  "errorCode": "source-modified"
+}
+```
+
+### Rule-level entry
+
+Written once at the end of every run. It has no path fields. The `decision` summarizes the per-file decisions of that run:
+
+| `decision` | When | `operation` |
+|------------|------|-------------|
+| `rule-ok` | No file failed — including runs with no files and runs where every file was skipped. | `copy` or `move` (the rule's action) |
+| `rule-partial` | At least one file was transferred and at least one was `rejected` or `error`. | `copy` or `move` |
+| `rule-failed` | No file was transferred and at least one failed, or the run stopped early. | `error` |
 
 ```json
 {
@@ -45,15 +63,30 @@ One entry per run, written at the end. Aggregates the per-file decisions for tha
   "ruleId": "rule-id-a",
   "ruleName": "Voice memos",
   "direction": "import",
-  "operation": "summary",
-  "decision": "ok",
-  "durationMs": 84
+  "operation": "copy",
+  "decision": "rule-ok"
 }
 ```
 
+When the run stops early (scope refused at run time, source folder missing, disk full), the `rule-failed` entry carries the reason in `errorCode`:
+
+```json
+{
+  "timestamp": "2026-05-06T08:30:00.012Z",
+  "ruleId": "rule-id-a",
+  "ruleName": "Voice memos",
+  "direction": "import",
+  "operation": "error",
+  "decision": "rule-failed",
+  "errorCode": "source-not-found"
+}
+```
+
+Two more rule-level entries come from the scheduler rather than a runner: a tick that finds the rule still running from the previous tick writes `operation: "skipped"`, `decision: "skipped"`, `errorCode: "overlap"`; a runner that throws unexpectedly is recorded as `operation: "error"`, `decision: "rule-failed"`, `errorCode: "unknown"`.
+
 ## Field allowlist
 
-The writer enforces a closed allowlist at compile time — adding a field outside the list is a build-time error. Constitution L2 Privacy compliance is structural, not by convention.
+The writer enforces a closed allowlist at compile time — adding a field outside the list is a build-time error. The parser rejects any other field or value when reading the log back. Constitution L2 Privacy compliance is structural, not by convention.
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -61,13 +94,13 @@ The writer enforces a closed allowlist at compile time — adding a field outsid
 | `ruleId` | opaque string | The `RuleId` brand from `domain/ruleId.ts`. Stable across renames. |
 | `ruleName` | string | Human-readable rule name at the time of the run. May change between runs if the rule was edited. |
 | `direction` | `"import"` \| `"export"` | The rule's direction. |
-| `operation` | string | `"copy"`, `"move"`, `"summary"`, `"would-copy"`, `"would-move"`, `"would-summary"` (dry-run variants). |
-| `decision` | string | `"written"`, `"skipped"`, `"rejected"`, `"would-write"`, `"would-skip"`, `"would-suffix"`, `"ok"`, `"failed"`. |
-| `sourcePathRelative` | string \| absent | Source path relative to the rule's source root. **Never absolute.** **Never the home directory path.** Absent on summary entries. |
-| `destinationPathRelative` | string \| absent | Destination path relative to the rule's destination root. Same rules as source. Absent on summary entries. |
-| `errorCode` | string \| absent | One of `io-timeout`, `not-stable-yet`, `housekeeping-file`, `sanitization`, `scope`, `unknown`. Present only when `decision` is `skipped`, `rejected`, or `failed`. |
-| `bytesTransferred` | integer \| absent | Source size for `written` / `would-write`; absent otherwise. |
-| `durationMs` | integer | Wall-clock duration for the per-file IO or the whole run. |
+| `operation` | string | What the runner did: `copy`, `move`, `skip`, `skipped`, `rejected`, `error`, and in dry runs `would-write`, `would-skip`. Import writes `skip` for a skipped file, export writes `skipped`. `suffix` and `would-suffix` are accepted by the parser but not written today. |
+| `decision` | string | Per-file: `ok`, `skipped`, `rejected`, `error`, and in dry runs `would-write`, `would-skip` (`would-suffix` is accepted but not written today). Rule-level: `rule-ok`, `rule-partial`, `rule-failed`. Plus `purged-by-user` for the [purge marker](#purging). |
+| `sourcePathRelative` | string \| absent | Source path relative to the rule's source root. **Never absolute.** **Never the home directory path.** Absent on rule-level entries. |
+| `destinationPathRelative` | string \| absent | Destination path relative to the rule's destination root. Same rules as source. Absent on rule-level entries and where no destination was computed yet. |
+| `errorCode` | string \| absent | Why a file was skipped, rejected or failed, or why a run stopped. One of `source-not-found`, `destination-not-writable`, `destination-parent-missing`, `destination-name-conflicts-note`, `symlink-refused`, `subdir-is-symlink`, `source-is-symlink`, `loop-refused`, `forbidden-path`, `sanitization-rejected`, `sanitization-empty`, `housekeeping-file`, `io-timeout`, `source-modified`, `source-vanished`, `disk-full`, `permission-denied`, `overlap`, `unknown`. |
+| `bytesTransferred` | integer \| absent | Bytes written, on per-file `ok` entries only. |
+| `durationMs` | integer \| absent | Reserved in the allowlist; not written today. |
 
 ## What the log NEVER contains
 

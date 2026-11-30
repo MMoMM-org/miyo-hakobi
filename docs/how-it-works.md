@@ -62,7 +62,7 @@ Each tick — whether timer-fired or manually invoked via "Run now" / "Run dry-r
    - **Export note:** look up the single note path.
 3. **Per-file:**
    - **Sanitize** (import only) — strip control characters, refuse path traversals, refuse empty names.
-   - **Stability check** (import only) — confirm `mtime` has been quiet for `stabilityCheckMs`. If not, skip with `errorCode: not-stable-yet`.
+   - **Stability check** (import only) — confirm `mtime` has been quiet for `stabilityCheckMs`. If not, skip with `errorCode: source-modified`.
    - **Read** the source bytes (Node FS for import, Vault API for export).
    - **Resolve collision** — if the destination already exists: `skip` or `suffix` (append `-1`, `-2`, …).
    - **Write atomically** — write to a `*.tmp` sibling and `rename()` over the destination. No half-written files.

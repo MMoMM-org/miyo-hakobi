@@ -35,8 +35,8 @@ A few possibilities, all visible in the audit log with a specific `errorCode`:
 |------|-------|-----|
 | `io-timeout` | Per-file IO didn't complete within `perFileTimeoutMs` (default 10s). Most often: a cloud-sync placeholder that hasn't materialized yet. | Wait — the next tick usually picks it up. For consistently slow paths, raise **Per-file IO timeout (seconds)** on the settings main page. |
 | `housekeeping-file` | Filename is in the OS-housekeeping skip list (`.DS_Store`, `Thumbs.db`, `desktop.ini`, `.localized`). | This is by design. There is no way to opt these in. |
-| `sanitization` | Filename contains NUL bytes, `..` segments, or reduces to empty after stripping control chars. | Rename the source file. |
-| `not-stable-yet` | The source file's `mtime` is still changing — another agent is writing to it. Hakobi waits for `stabilityCheckMs` of mtime quiet before picking it up. | Wait for the writing agent to finish. The next tick picks it up. |
+| `sanitization-rejected` / `sanitization-empty` | Filename contains NUL bytes or `..` segments, or is too long (`rejected`), or reduces to empty after stripping control chars (`empty`). | Rename the source file. |
+| `source-modified` | The source file's `mtime` is still changing — another agent is writing to it. Hakobi waits for `stabilityCheckMs` of mtime quiet before picking it up. | Wait for the writing agent to finish. The next tick picks it up. |
 
 Open the audit log to see the exact `decision` + `errorCode` per file.
 
