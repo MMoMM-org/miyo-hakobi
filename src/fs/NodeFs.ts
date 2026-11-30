@@ -41,7 +41,28 @@
 //    mtime; this call restores it so consumers that rely on mtime (e.g.
 //    cloud-sync delta scanners) see the vault's original modification time.
 
-import * as fsp from "node:fs/promises";
+import * as nodeFsPromises from "node:fs/promises";
+
+/**
+ * The `node:fs/promises` functions this adapter uses, typed here rather than
+ * taken from `@types/node`. Lint environments that do not resolve the Node
+ * type definitions (such as the community.obsidian.md scorecard, #25) would
+ * otherwise see every call as `any` and report no-unsafe-call/-return.
+ * The signatures are the subsets of the Node API that the adapter calls.
+ */
+interface FsPromises {
+  readFile(path: string, encoding: "utf8"): Promise<string>;
+  writeFile(path: string, data: string | Uint8Array): Promise<void>;
+  lstat(path: string): Promise<LStatResult>;
+  rename(from: string, to: string): Promise<void>;
+  unlink(path: string): Promise<void>;
+  readdir(path: string): Promise<string[]>;
+  realpath(path: string): Promise<string>;
+  mkdir(path: string, options: { recursive: true }): Promise<string | undefined>;
+  utimes(path: string, atime: Date, mtime: Date): Promise<void>;
+}
+
+const fsp = nodeFsPromises as unknown as FsPromises;
 
 // ---------------------------------------------------------------------------
 // Closed error-code domain.
@@ -221,12 +242,12 @@ export class NodeFs {
   /**
    * Write a binary buffer to the filesystem path. Needed by ExportRunner
    * (T2.6) — vault notes are ArrayBuffer from the Obsidian Vault API, and
-   * encoding through a string would corrupt non-ASCII bytes. The Node.js
-   * Buffer constructor accepts ArrayBuffer directly.
+   * encoding through a string would corrupt non-ASCII bytes. A Uint8Array
+   * view passes the bytes without a copy and without the Node-only Buffer.
    */
   writeFileBinary(path: string, data: ArrayBuffer): Promise<void> {
     return this.runWithTimeout("writeFileBinary", path, () =>
-      fsp.writeFile(path, Buffer.from(data)),
+      fsp.writeFile(path, new Uint8Array(data)),
     );
   }
 

@@ -435,11 +435,11 @@ describe("NodeFs — no raw Error leaks", () => {
 });
 
 // ---------------------------------------------------------------------------
-// writeFileBinary — writes ArrayBuffer via Buffer.from() (T2.6)
+// writeFileBinary — writes the ArrayBuffer's bytes (T2.6)
 // ---------------------------------------------------------------------------
 
 describe("NodeFs — writeFileBinary", () => {
-  it("delegates to fsp.writeFile with a Buffer from the ArrayBuffer", async () => {
+  it("delegates to fsp.writeFile with the bytes of the ArrayBuffer", async () => {
     mocks.writeFile.mockResolvedValueOnce(undefined);
     const fs = fixedTimeout(1000);
     const data = new Uint8Array([1, 2, 3]).buffer;
@@ -447,10 +447,9 @@ describe("NodeFs — writeFileBinary", () => {
     await fs.writeFileBinary("/dest/binary.bin", data);
 
     expect(mocks.writeFile).toHaveBeenCalledTimes(1);
-    const [path, content] = mocks.writeFile.mock.calls[0] as [string, Buffer];
+    const [path, content] = mocks.writeFile.mock.calls[0] as [string, Uint8Array];
     expect(path).toBe("/dest/binary.bin");
-    // Buffer should contain the same bytes as the ArrayBuffer
-    expect(Buffer.isBuffer(content)).toBe(true);
+    expect(content).toBeInstanceOf(Uint8Array);
     expect(Array.from(content)).toEqual([1, 2, 3]);
   });
 
