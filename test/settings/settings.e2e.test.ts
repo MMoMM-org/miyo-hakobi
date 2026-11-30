@@ -176,13 +176,13 @@ describe("declarative settings, end to end (spec 003)", () => {
 			}
 		});
 
-		it("shows the rule counts and a warning where a rule is off on this device", async () => {
+		it("shows the rule counts, how many are off on this device, and no warning", async () => {
 			const l = await loadFixture();
 			const h = await openTab(l.tab);
-			expect(pageValue(h.row("Import rules"))).toBe("2 rules");
-			expect(pageValue(h.row("Export rules"))).toBe("3 rules");
-			expect(h.row("Import rules").dataset["status"]).toBe("warning");
-			expect(h.row("Export rules").dataset["status"]).toBe("warning");
+			expect(pageValue(h.row("Import rules"))).toBe("2 rules, 1 off");
+			expect(pageValue(h.row("Export rules"))).toBe("3 rules, 1 off");
+			expect(h.row("Import rules").dataset["status"]).toBeUndefined();
+			expect(h.row("Export rules").dataset["status"]).toBeUndefined();
 		});
 
 		it("shows every rule with its summary and per-device toggle (absent means off)", async () => {

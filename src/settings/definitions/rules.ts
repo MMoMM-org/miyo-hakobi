@@ -1,7 +1,7 @@
 // WHY this file exists:
 // The "Rules" group holds one page per direction (Import / Export), each with a
 // list of rule rows, an add button and a confirm-then-delete flow. Builders are
-// render-free: counts and status are read lazily from the model snapshot, and
+// render-free: counts are read lazily from the model snapshot, and
 // onDelete resolves the index against the snapshot captured for the same build,
 // so a stale index can never target the wrong rule.
 
@@ -39,9 +39,17 @@ const COPY: Record<RuleDirection, DirectionCopy> = {
 // The host's page type has no `aliases`; the search metadata table asks for them.
 type PageWithAliases = SettingDefinitionPage & { aliases: string[] };
 
-function countLabel(count: number): string {
-	if (count === 0) return "No rules";
-	return count === 1 ? "1 rule" : `${count} rules`;
+/**
+ * "No rules" / "1 rule" / "N rules", plus ", K off" when K rules are disabled
+ * on this device. Deliberately no warning status: off is a per-device choice,
+ * and the host's status marker has no tooltip to explain itself.
+ */
+function countLabel(ctx: SettingsContext, direction: RuleDirection): string {
+	const rules = ctx.model.rules(direction);
+	if (rules.length === 0) return "No rules";
+	const total = rules.length === 1 ? "1 rule" : `${rules.length} rules`;
+	const off = rules.filter((r) => !ctx.model.isEnabled(r.id)).length;
+	return off === 0 ? total : `${total}, ${off} off`;
 }
 
 async function refreshSafely(ctx: SettingsContext): Promise<void> {
@@ -80,8 +88,7 @@ function rulesPage(ctx: SettingsContext, direction: RuleDirection): PageWithAlia
 		name: copy.name,
 		desc: copy.desc,
 		aliases: copy.aliases,
-		displayValue: () => countLabel(ctx.model.rules(direction).length),
-		status: () => (ctx.model.rules(direction).some((r) => ctx.model.isEnabled(r.id) === false) ? "warning" : null),
+		displayValue: () => countLabel(ctx, direction),
 		items: [
 			{
 				type: "list",

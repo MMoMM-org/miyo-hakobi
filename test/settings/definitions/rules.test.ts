@@ -59,7 +59,6 @@ type Page = Extract<ReturnType<typeof rulesGroup>["items"], unknown[]>[number] &
 	type: "page";
 	aliases?: string[];
 	displayValue: () => string;
-	status: () => "warning" | null;
 	items: { emptyState: string; addItem: { name: string; action: () => void }; onDelete: (i: number) => void; items: { name: string }[] }[];
 };
 const pages = (ctx: SettingsContext) => rulesGroup(ctx).items as unknown as Page[];
@@ -91,9 +90,15 @@ describe("rulesGroup structure", () => {
 	it("displayValue shows No rules / 1 rule / N rules", () => {
 		const none = pages(makeCtx([]).ctx);
 		expect(none[0]?.displayValue()).toBe("No rules");
-		const some = pages(makeCtx([A, B, X]).ctx);
+		const some = pages(makeCtx([A, B, X], { a1: true, b2: true, x1: true }).ctx);
 		expect(some[0]?.displayValue()).toBe("2 rules");
 		expect(some[1]?.displayValue()).toBe("1 rule");
+	});
+
+	it("displayValue adds how many rules are off on this device", () => {
+		const [im, ex] = pages(makeCtx([A, B, X], { a1: true }).ctx);
+		expect(im?.displayValue()).toBe("2 rules, 1 off");
+		expect(ex?.displayValue()).toBe("1 rule, 1 off");
 	});
 
 	it("each page holds one list with empty state, add item and rows of its direction", () => {
@@ -122,12 +127,8 @@ describe("rulesGroup structure", () => {
 		expect(ctx.openEditor).toHaveBeenNthCalledWith(2, "export");
 	});
 
-	it("status is warning when a rule of that direction is disabled here, else null", () => {
-		const off = pages(makeCtx([A, X], { x1: true }).ctx);
-		expect(off[0]?.status()).toBe("warning");
-		expect(off[1]?.status()).toBeNull();
-		expect(pages(makeCtx([]).ctx)[0]?.status()).toBeNull();
-		expect(pages(makeCtx([A], { a1: true }).ctx)[0]?.status()).toBeNull();
+	it("sets no warning status: a rule that is off on this device is a choice, not a problem", () => {
+		for (const page of pages(makeCtx([A, X]).ctx)) expect(page).not.toHaveProperty("status");
 	});
 });
 

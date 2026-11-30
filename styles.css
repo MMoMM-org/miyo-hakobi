@@ -65,3 +65,14 @@
 	color: var(--text-faint);
 	margin-top: 2px;
 }
+
+/* Rule editor validation message, between the form and Save / Cancel. */
+.hakobi-editor-error {
+	color: var(--text-error);
+	font-size: var(--font-ui-small);
+	margin-bottom: var(--size-4-3);
+}
+
+.hakobi-editor-error:empty {
+	display: none;
+}
