@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Tab, wiring and removal of the subtabs"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -115,7 +115,7 @@ This phase replaces the imperative tab with the declarative one, wires it in `ma
   4. Validate: the full suite passes; `npm run test:coverage` shows the new `src/settings/**` files at ≥ 90% lines.
   5. Success: every PRD Must feature has a passing end-to-end check. `[ref: PRD/Feature Requirements]`
 
-- [ ] **T3.5 Phase validation** `[activity: validate]`
+- [x] **T3.5 Phase validation** `[activity: validate]`
 
   - Run `npm run build && npm test && npm run lint`: 0 errors, 0 warnings.
   - Manual smoke check in the dev vault (`test/Hakobi`, `npm run dev`) on Obsidian ≥ 1.13.1:
@@ -124,3 +124,5 @@ This phase replaces the imperative tab with the declarative one, wires it in `ma
     - The icon shows in the sidebar.
     - Adding a rule works through the modal.
     - Record the result in the PR description. Not a gate for automation.
+
+**T3.5 result (2026-11-30, Obsidian on macOS, dev vault with Hot Reload):** search finds "retention", "verbose" and "import" (page aliases work); the header shows once after page round trips; the ferry icon renders in the sidebar; focus stays while typing numbers; adding a rule through the modal works; the status bar opens the tab. Fixed during the check: the rules-page warning marker (replaced by "N rules, K off") and the editor error styling (fb5eceb).
