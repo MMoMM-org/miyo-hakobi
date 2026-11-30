@@ -1,3 +1,9 @@
+## [0.4.2](https://github.com/MMoMM-org/miyo-hakobi/compare/0.4.1...0.4.2) (2026-11-30)
+
+### Bug Fixes
+
+* **runner:** an import run that only skipped files is rule-ok ([#23](https://github.com/MMoMM-org/miyo-hakobi/issues/23)) ([#40](https://github.com/MMoMM-org/miyo-hakobi/issues/40)) ([df5e499](https://github.com/MMoMM-org/miyo-hakobi/commit/df5e49957cc97037c07228020a3e49e5f000ee70))
+
 ## [0.4.1](https://github.com/MMoMM-org/miyo-hakobi/compare/0.4.0...0.4.1) (2026-11-30)
 
 ### Bug Fixes
