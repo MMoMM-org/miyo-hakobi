@@ -1,3 +1,9 @@
+## [0.4.0](https://github.com/MMoMM-org/miyo-hakobi/compare/0.3.0...0.4.0) (2026-11-30)
+
+### Features
+
+* **settings:** migrate to the declarative settings API ([#33](https://github.com/MMoMM-org/miyo-hakobi/issues/33)) ([#36](https://github.com/MMoMM-org/miyo-hakobi/issues/36)) ([dbb6d19](https://github.com/MMoMM-org/miyo-hakobi/commit/dbb6d19868dd6e927a445c096055006acc41abba)), closes [#28](https://github.com/MMoMM-org/miyo-hakobi/issues/28) [#28](https://github.com/MMoMM-org/miyo-hakobi/issues/28)
+
 ## [0.3.0](https://github.com/MMoMM-org/miyo-hakobi/compare/0.2.5...0.3.0) (2026-11-29)
 
 ### Features
