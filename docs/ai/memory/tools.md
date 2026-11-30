@@ -20,3 +20,6 @@
 - commit-analyzer + release-notes-generator use the `conventionalcommits` preset (needs `conventional-changelog-conventionalcommits` dev dep). The default `angular` preset ignores `type!:` headers, so the run reports success and cuts no release.
 - `releaseRules: [{ breaking: true, release: "minor" }]` holds breaking changes at minor while Hakobi is 0.x. **Remove it at 1.0.0** so that `!` produces a major release again.
 - `release.yml` has a guard step that fails the run if a feat/fix commit has landed since the last tag and no release was cut.
+
+## Community scorecard
+- The community.obsidian.md scorecard lints without resolving `@types/node`, so Node globals and `node:*` imports are `any` there (`no-unsafe-*` warnings that local lint never shows). Reproduce: add `"types": []` to `tsconfig.json` temporarily and run `npx eslint src`; restore afterwards. Fix pattern: a local typed facade (`NodeFs.ts` `FsPromises`) or a module-scoped `declare const` (`PathSafe.ts`); `globalThis` casts trip `obsidianmd/no-global-this`.
