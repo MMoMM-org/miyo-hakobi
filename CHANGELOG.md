@@ -1,3 +1,9 @@
+## [0.4.3](https://github.com/MMoMM-org/miyo-hakobi/compare/0.4.2...0.4.3) (2026-11-30)
+
+### Bug Fixes
+
+* **types:** type the fs/promises and process.env call sites explicitly ([#25](https://github.com/MMoMM-org/miyo-hakobi/issues/25)) ([#42](https://github.com/MMoMM-org/miyo-hakobi/issues/42)) ([8b3ad39](https://github.com/MMoMM-org/miyo-hakobi/commit/8b3ad39dba253a732cfdd595a426c12306c19e97))
+
 ## [0.4.2](https://github.com/MMoMM-org/miyo-hakobi/compare/0.4.1...0.4.2) (2026-11-30)
 
 ### Bug Fixes
