@@ -91,6 +91,22 @@ The switch itself is stored in `data.json`, so Obsidian Sync replicates it like 
 
 If you share a console screenshot or excerpt, check it first for rule names and for paths inside error messages.
 
+## Filesystem access
+
+**Hakobi uses Node's filesystem module (`node:fs/promises`) outside Obsidian's vault API.** This is the plugin's purpose, not a side effect: the vault API can only reach files inside the vault, and Hakobi ferries files to and from folders outside it. Community-directory scanners flag this as "Direct Filesystem Access"; this section is the justification.
+
+All direct filesystem calls go through one adapter, [`src/fs/NodeFs.ts`](src/fs/NodeFs.ts), which bounds every call with the per-file IO timeout and maps errors to the closed `errorCode` set of the audit log. It touches only these locations:
+
+| Location | What Hakobi does there | Why |
+|---|---|---|
+| The **source folder of an import rule** | Lists, reads, and (with action *move*) deletes files | Brings files into the vault. The vault side is written through Obsidian's vault API. |
+| The **destination folder of an export rule** | Creates subfolders, writes files atomically (temp file + rename), sets their modification time | Takes vault notes out. The vault side is read through Obsidian's vault API. |
+| Hakobi's **audit directory** `<vault>/.obsidian/plugins/miyo-hakobi/audit/` | Appends, rotates and purges the [audit log](#audit-log-scope) files | Keeps the log out of Obsidian Sync (see [Data stored locally](#data-stored-locally)). |
+
+Only folders **you declare in a rule** are reached; Hakobi never scans your home directory or any path it was not given. Every rule path passes a default-deny resolver before a run: it `realpath()`s the root and every file, refuses anything that escapes the declared root, refuses [symlinks](#symlinks), refuses an external path that lies inside the vault, and refuses a vault side that is the vault root itself, `.obsidian/`, or Hakobi's own data directory. The folder picker in the rule editor is Electron's native dialog; it returns the path you choose and reads nothing itself.
+
+Because Node's filesystem module only exists on desktop, the manifest sets `isDesktopOnly: true` and Hakobi does not run on Obsidian mobile.
+
 ## Symlinks
 
 **Symlinks are refused at scan time.**
