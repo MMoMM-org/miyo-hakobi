@@ -21,6 +21,8 @@ coverage/
 
 # Obsidian
 data.json
+# …except the test fixtures, which are copies of real plugin data
+!test/fixtures/**/data.json
 
 # macOS
 .DS_Store
