@@ -104,7 +104,7 @@ CON-10 **No ESLint disables without justification (Constitution L2 Code Quality)
 
 - file: src/settings/SettingsTab.ts
   relevance: CRITICAL
-  why: "Current placeholder; will be replaced by a multi-section settings tab."
+  why: "Current placeholder; will be replaced by a settings tab (declarative since spec 003)."
 
 - file: src/types/index.ts
   relevance: CRITICAL
@@ -307,10 +307,10 @@ graph TB
 
     subgraph UI
         SettingsTab[SettingsTab<br/>+ HeaderSection]
-        Subtabs[GeneralSubtab<br/>ImportSubtab<br/>ExportSubtab]
+        Defs[Setting definitions<br/>header / general / rules / audit log / developer]
         StatusBar[StatusBar]
         CommandRegistry[CommandRegistry]
-        RuleEditor[Rule editors<br/>Import/Export]
+        RuleEditor[RuleEditorModal<br/>Import/Export editors]
     end
 
     subgraph Domain
@@ -345,11 +345,11 @@ graph TB
     Main --> DeviceStore
     Main --> AuditLog
 
-    SettingsTab --> Subtabs
-    Subtabs --> RuleEditor
-    Subtabs --> RuleStore
-    Subtabs --> DeviceStore
-    Subtabs --> AuditLog
+    SettingsTab --> Defs
+    Defs --> RuleEditor
+    Defs --> RuleStore
+    Defs --> DeviceStore
+    Defs --> AuditLog
 
     CommandRegistry --> Scheduler
 
@@ -393,15 +393,22 @@ graph TB
 ├── src/
 │   ├── main.ts                            # MODIFY: HakobiPlugin lifecycle wiring (Scheduler, stores, UI)
 │   ├── settings/
-│   │   ├── SettingsTab.ts                 # MODIFY: replace placeholder; renders header + subtab row + active subtab body
-│   │   ├── HeaderSection.ts               # NEW: top-of-tab plugin name, tagline, author/docs/funding links from manifest
-│   │   ├── subtabs/
-│   │   │   ├── GeneralSubtab.ts           # NEW: global settings, "Show audit log" + "Purge audit log now" buttons
-│   │   │   ├── ImportSubtab.ts            # NEW: import-rules list + add/edit
-│   │   │   └── ExportSubtab.ts            # NEW: export-rules list + add/edit
+│   │   ├── SettingsTab.ts                 # MODIFY: declarative tab (Obsidian 1.13); builds definitions + sidebar icon
+│   │   ├── SettingsModel.ts               # NEW (spec 003): state + actions behind the tab (rules, enabled flags, run, delete)
+│   │   ├── controlValues.ts               # NEW (spec 003): control value parsing/validation for the number rows
+│   │   ├── icon.ts                        # NEW (spec 003): ferry SVG for the settings sidebar
+│   │   ├── HeaderSection.ts               # NEW: plugin name, tagline, author/docs/funding links from manifest
+│   │   ├── definitions/
+│   │   │   ├── header.ts                  # NEW (spec 003): top header row (not searchable)
+│   │   │   ├── general.ts                 # NEW (spec 003): four number rows (IO timeout, retention, max log size, stability check)
+│   │   │   ├── rules.ts                   # NEW (spec 003): "Rules" group; Import rules / Export rules pages (lists, add, delete)
+│   │   │   ├── ruleRow.ts                 # NEW (spec 003): rule row (summary, per-device toggle, Edit / Run now / Run dry-run)
+│   │   │   ├── auditLog.ts                # NEW (spec 003): "Audit log" group, Show / Purge
+│   │   │   └── developer.ts               # NEW (spec 003): "Developer" group, debug logging toggle
 │   │   └── editor/
-│   │       ├── ImportRuleEditor.ts        # NEW: inline editor for an import rule
-│   │       └── ExportRuleEditor.ts        # NEW: inline editor for an export rule (folder|tag|note)
+│   │       ├── RuleEditorModal.ts         # NEW (spec 003): modal shell hosting the rule editors
+│   │       ├── ImportRuleEditor.ts        # NEW: editor form for an import rule
+│   │       └── ExportRuleEditor.ts        # NEW: editor form for an export rule (folder|tag|note)
 │   ├── domain/
 │   │   ├── rule.ts                        # NEW: Rule discriminated union, defaults, validation
 │   │   ├── sanitize.ts                    # NEW: pure filename sanitization pipeline
@@ -450,12 +457,9 @@ graph TB
 │   ├── vault/
 │   │   └── VaultIo.test.ts                # NEW
 │   ├── settings/
-│   │   ├── SettingsTab.test.ts            # NEW: header presence, subtab switching, active-subtab indicator
+│   │   ├── SettingsTab.test.ts            # NEW: declarative definitions, group/page structure, sidebar icon
 │   │   ├── HeaderSection.test.ts          # NEW: links derived from manifest, no hard-coded URLs
-│   │   ├── subtabs/
-│   │   │   ├── GeneralSubtab.test.ts      # NEW: global setting persistence, "Show audit log" button opens file, purge confirm flow
-│   │   │   ├── ImportSubtab.test.ts       # NEW: empty state, add-rule flow, list rendering
-│   │   │   └── ExportSubtab.test.ts       # NEW
+│   │   ├── definitions/                   # NEW (spec 003): general, rules, rule row, audit log (Show / Purge confirm), developer
 │   │   └── editor/
 │   │       ├── ImportRuleEditor.test.ts   # NEW
 │   │       └── ExportRuleEditor.test.ts   # NEW
@@ -851,7 +855,7 @@ sequenceDiagram
 
 | Error class | Handler | User-visible behavior |
 |-------------|---------|-----------------------|
-| Validation (rule save time): missing fields, invalid path, loop detected, forbidden destination | `ImportRuleEditor` / `ExportRuleEditor` | Inline field-level error; Save button disabled until valid. |
+| Validation (rule save time): missing fields, invalid path, loop detected, forbidden destination | `ImportRuleEditor` / `ExportRuleEditor` (in `RuleEditorModal`) | Field-level error; Save button disabled until valid. |
 | Scope (run time): symlink refused, traversal attempt, forbidden path | `ImportRunner` / `ExportRunner` via `scope.ts` | Per-file `decision: rejected` audit entry; rule continues with siblings; rule-level `rule-partial` if any rejection occurred. |
 | Sanitization rejection | `ImportRunner` via `sanitize.ts` | Per-file `decision: rejected` audit entry; rule continues. |
 | IO timeout, placeholder stall | `NodeFs` (Promise.race with timeout) | Per-file `decision: skipped, errorCode: io-timeout`; rule continues. |
@@ -968,12 +972,14 @@ N/A — single component.
 ### User Interface & UX
 
 **Information Architecture**
-- Single Obsidian settings tab titled "Hakobi" containing a **header section** at the top followed by **three subtabs**: General, Import, Export. The active subtab's content fills the tab body; switching subtabs re-renders the body without leaving the settings modal. (Obsidian's `PluginSettingTab` does not provide native subtabs — the plugin renders a row of `ButtonComponent`s styled as tabs and toggles `mod-cta` on the active one. Pattern mirrors `miyo-kado`.)
-- **Header section** (always visible, above the subtab row): plugin name + tagline ("Scheduled file ferry between local FS and your Obsidian vault"), author link to https://www.mmomm.org, GitHub link to the plugin docs (https://github.com/MMoMM-org/miyo-hakobi), and the `fundingUrl` entries from `manifest.json` (Buy Me a Coffee, GitHub Sponsors). Header copy comes from `manifest.json` so it cannot drift from what users see in the Community Plugins list.
-- **General subtab:** global settings (per-file IO timeout, audit retention days, audit max bytes, stability check ms), a "Show audit log" button (opens the most recent audit NDJSON file in the OS default app), and a "Purge audit log now" button (with confirm dialog).
-- **Import subtab:** empty-state copy + "Add import rule" button + list of existing import rules with overflow menu (Edit / Run now / Run dry-run / Delete).
-- **Export subtab:** same shape as Import.
-- **No in-tab audit-log viewer.** Audit-log inspection happens via the OS default app (typically a text editor) launched from the General-subtab button. This dramatically simplifies F6 — no pagination, no filter bar, no virtualized rendering — and lets the user use grep / their preferred tooling against the raw NDJSON.
+- Single Obsidian settings tab titled "Hakobi", built declaratively (Obsidian 1.13 settings API; see Amendment in ADR-10). Top to bottom: **header row**, four **general rows**, group **Rules** (pages **Import rules** / **Export rules**), group **Audit log**, group **Developer**. The tab has a ferry icon in the settings sidebar.
+- **Header row** (not searchable): plugin name + tagline ("Scheduled file ferry between local FS and your Obsidian vault"), author link to https://www.mmomm.org, GitHub link to the plugin docs (https://github.com/MMoMM-org/miyo-hakobi), and the `fundingUrl` entries from `manifest.json` (Buy Me a Coffee, GitHub Sponsors). Header copy comes from `manifest.json` so it cannot drift from what users see in the Community Plugins list.
+- **General rows** (top level, searchable): Per-file IO timeout (s), Audit retention (days), Max log size (MB), Stability-check window (s).
+- **Rules pages:** each page is a list. Rule rows show name, summary and badges, a per-device enable toggle, and Edit / Run now / Run dry-run buttons. The page value reads "N rules, K off". An add button ("Add import rule" / "Add export rule") opens the rule editor modal; delete uses the list's delete control and asks for confirmation ("Delete rule '{name}'? This cannot be undone."). Empty pages show explanatory copy.
+- **Audit log group:** "Show audit log" (opens the current month's NDJSON in the OS default app) and "Purge audit log" (with confirm dialog).
+- **Developer group:** "Debug logging" toggle.
+- **Rule editor:** a modal (`RuleEditorModal`) hosting the import or export editor. Save resolves with the rule; Cancel, Escape or backdrop discards.
+- **No in-tab audit-log viewer.** Audit-log inspection happens via the OS default app (typically a text editor) launched from the "Show audit log" row. This dramatically simplifies F6 — no pagination, no filter bar, no virtualized rendering — and lets the user use grep / their preferred tooling against the raw NDJSON.
 - No custom panes / leaves / views.
 - Status bar: single element with kanji 運; full state in tooltip.
 - Command palette: 6 commands.
@@ -981,55 +987,57 @@ N/A — single component.
 **Design System**
 - Components: standard Obsidian `Setting`, `ButtonComponent`, `ToggleComponent`, `DropdownComponent`, `TextComponent`, `Notice`, plus the standard suggester for fuzzy-pick of rule names and active-note destination rules.
 - Tokens: inherit Obsidian theme variables (no hardcoded colors). Status-bar color states use `--text-normal` (idle), `--text-accent` (running), `--text-error` (failed).
-- Patterns: Obsidian's standard inline-edit pattern (clicking "Add rule" expands an inline editor section above the list); mirrors how Obsidian's own community-plugin settings work.
+- Patterns: Obsidian 1.13 declarative settings (definitions rendered by the host, so Obsidian settings search covers the rows); rules are edited in a modal.
 
 **Interaction Design**
-- State: rule list + audit-log pagination state held in component-local state; rule definitions held in `RuleStore`; per-device flags in `DeviceStore`.
+- State: view state lives in `SettingsModel`; rule definitions held in `RuleStore`; per-device flags in `DeviceStore`.
 - Feedback: transient `Notice` for successful rule runs; persistent `Notice` (manual dismiss) for first failure of a run; status bar shows live state.
 - Accessibility: all toggles / buttons reachable by Tab; status bar has `aria-label`; status icon shape (kanji) is unique enough that color is not the only signal; all `Setting.setName` provides labels for free.
 
 #### UI Visualization Guide
 
-**Settings tab — empty state (General subtab active):**
+**Settings tab — top level:**
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  MiYo Hakobi                                                    │
 │  Scheduled file ferry between local FS and your Obsidian vault. │
-│                                                                 │
 │  Author: mmomm.org · Docs: github.com/MMoMM-org/miyo-hakobi     │
-│  Support: ☕ Buy Me a Coffee · ❤️ GitHub Sponsors                │
+│  Support: Buy Me a Coffee · GitHub Sponsors                     │
 ├─────────────────────────────────────────────────────────────────┤
-│  [ General ]  [ Import ]  [ Export ]                            │
-├─────────────────────────────────────────────────────────────────┤
+│  Per-file IO timeout (seconds)             [ 10 ]               │
+│  Audit retention (days)                    [ 90 ]               │
+│  Max log size (MB)                         [ 10 ]               │
+│  Stability-check window (seconds)          [ 2  ]               │
 │                                                                 │
-│  Per-file IO timeout (ms):    [ 10000 ]                         │
-│  Audit retention (days):      [ 90    ]                         │
-│  Audit max size (MB):         [ 10    ]                         │
-│  Stability check window (ms): [ 2000  ]                         │
+│  Rules                                                          │
+│    Import rules                      0 rules, 0 off          >  │
+│    Export rules                      0 rules, 0 off          >  │
 │                                                                 │
 │  Audit log                                                      │
-│    [ Show audit log ]   (opens current month NDJSON in OS app)  │
-│    [ Purge audit log now ]   (confirms before delete)           │
+│    Show audit log                            [ Show ]           │
+│    Purge audit log                           [ Purge ]          │
+│                                                                 │
+│  Developer                                                      │
+│    Debug logging                             [ off ]            │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-**Settings tab — Import subtab (one rule configured):**
+**Settings tab — Import rules page (one rule configured):**
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│  (header omitted)                                               │
-│  [ General ]  [ Import* ]  [ Export ]                           │
+│  < Import rules                              1 rule, 0 off      │
 ├─────────────────────────────────────────────────────────────────┤
-│  Voice memos                                          [ ⋯ ] [✓] │
-│    ~/Recordings/  →  Inbox/Voice/                               │
-│    every 15 min · copy · skip on collision · flat target        │
+│  Voice memos                         [✓]  [edit] [run] [dry-run]│
+│    ~/Recordings/ → Inbox/Voice/                                 │
+│    every 15m · copy · skip · flatten                            │
 │                                                                 │
 │  [ + Add import rule ]                                          │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-The `[ ⋯ ]` overflow menu yields Edit / Run now / Run dry-run / Delete; `[✓]` is the per-device enable toggle.
+`[✓]` is the per-device enable toggle; the three buttons are Edit (opens the rule editor modal), Run now and Run dry-run. Delete is the list's delete control and opens a confirmation modal.
 
 **Status bar — three states:**
 ```
@@ -1130,9 +1138,11 @@ The following decisions need explicit user confirmation. Each is presented with 
   - Trade-offs: A rule with `everyMinutes: 1` can pile up if `perFileTimeoutMs` × file count > 60 s, but overlap-skip absorbs that case.
   - User confirmed: _Pending_
 
-- [x] **ADR-10: Settings UI architecture = single PluginSettingTab + manifest-driven header + 3 manually-rendered subtabs (General / Import / Export); rule editor uses the inline expand pattern within the active subtab; audit-log access = "Show audit log" button on General that launches the current month's NDJSON in the OS default app**
-  - Rationale: Mirrors `miyo-kado`'s settings layout (recognizable across the MiYo ecosystem). Pushing audit-log inspection to the OS default app eliminates an entire class of UI work (pagination, filtering, virtualized rendering) and lets the user use grep / their preferred tooling against raw NDJSON. The "inline expand" pattern means: clicking "Add import rule" inserts an editor form **directly into the current subtab's body** (above or below the rule list); the user fills the form in place, then Save collapses it back into a compact rule row. The alternative would be opening a separate `Modal` dialog (overlay); we are NOT doing that — keeps the user in one visual context.
-  - Trade-offs: Subtab implementation is bespoke (Obsidian doesn't ship native subtabs — implemented as a row of `ButtonComponent`s with `mod-cta` on the active one + a body container that re-renders on switch). Audit-log "viewer" is no longer in-app — users without a sane default-app for `.ndjson` get a clunky first click; mitigated by the `Show audit log` button exposing the file path in the resulting Notice on failure (e.g. "No default app for .ndjson — file is at: …") and by an optional follow-up action to "Reveal in folder" via OS shell.
+- [x] **ADR-10: Settings UI architecture = declarative settings tab (Obsidian 1.13): header row, general rows, Rules pages with lists, modal rule editor; audit-log access = "Show audit log" row that launches the current month's NDJSON in the OS default app**
+  - **Amended 2026-11-29 by spec 003** ([declarative settings](../003-declarative-settings/solution.md)). Replaces the original decision (manually rendered General / Import / Export tab row, inline-expand rule editor). Audit-log access is unchanged.
+  - Layout: header row (brand, not searchable) → four top-level number rows (Per-file IO timeout s, Audit retention days, Max log size MB, Stability check s) → group "Rules" with pages "Import rules" / "Export rules" (each a list of rule rows with per-device toggle and Edit / Run now / Run dry-run buttons; add button opens `RuleEditorModal`; delete via the list's delete control plus `ConfirmModal`) → group "Audit log" (Show / Purge) → group "Developer" (debug logging toggle). Sidebar icon is the ferry SVG; the status bar element 運 opens the tab.
+  - Rationale: the host renders and searches declarative definitions, so the bespoke tab-row, re-render and search plumbing goes away and rows are findable via Obsidian settings search. A modal editor suits the larger rule forms better than an inline form in a list page. Pushing audit-log inspection to the OS default app still eliminates pagination, filtering and virtualized rendering and lets the user use grep / their preferred tooling against raw NDJSON.
+  - Trade-offs: requires Obsidian 1.13+. Rule rows use custom render blocks, which must not return the `Setting` (crashes page switching in 1.13). Audit-log "viewer" is not in-app — users without a default app for `.ndjson` get a clunky first click; mitigated by the Notice on failure exposing the file path (e.g. "No default app for .ndjson — file is at: …").
   - User confirmed: _Pending_
 
 - [x] **ADR-11: Tag-rule recursion = nested-tag inclusive (`#projects` matches `#projects/foo`)**
@@ -1149,7 +1159,7 @@ The following decisions need explicit user confirmation. Each is presented with 
 
 - **Performance:**
   - P95 settings-tab initial render ≤ 100 ms with 50 rules.
-  - P95 subtab switch render ≤ 50 ms (subtab body is simple; no expensive computations).
+  - P95 settings page switch render ≤ 50 ms (rows are simple; no expensive computations).
   - P95 single-file ferry latency (after sanitization decision) ≤ 250 ms for files ≤ 1 MB on local SSD.
   - Per-file IO timeout: 10 s default (configurable).
   - Bundle size: ≤ 100 KB minified (`npm run build`).
@@ -1198,9 +1208,9 @@ EARS-format system-level criteria translating PRD acceptance scenarios:
 - [ ] WHEN an audit log file exceeds 10 MB or is older than 90 days, THE SYSTEM SHALL rotate or delete it per the configured retention policy.
 
 **Audit Access Criteria (PRD/F6)**
-- [ ] WHEN the user clicks "Show audit log" on the General subtab, THE SYSTEM SHALL launch the current month's NDJSON file in the OS default application.
+- [ ] WHEN the user clicks "Show audit log" in the settings tab, THE SYSTEM SHALL launch the current month's NDJSON file in the OS default application.
 - [ ] WHEN no audit log file exists yet, THE SYSTEM SHALL show a Notice "No audit log entries yet" instead of attempting to launch a missing file.
-- [ ] WHEN the user clicks "Purge audit log now" on the General subtab, THE SYSTEM SHALL prompt for explicit confirmation before deleting all NDJSON files under `audit/`, then write a single new entry confirming the purge.
+- [ ] WHEN the user clicks "Purge audit log" in the settings tab, THE SYSTEM SHALL prompt for explicit confirmation before deleting all NDJSON files under `audit/`, then write a single new entry confirming the purge.
 
 **Command Palette Criteria (PRD/F7)**
 - [ ] THE SYSTEM SHALL register exactly six commands without the `Hakobi:` prefix in the command ID (Obsidian prefixes automatically).
@@ -1216,7 +1226,7 @@ EARS-format system-level criteria translating PRD acceptance scenarios:
 
 **Status Bar Criteria (PRD/F10)**
 - [ ] WHILE the plugin is loaded, THE SYSTEM SHALL render a single status-bar element containing the kanji `運`, color-coded by state.
-- [ ] WHEN the user clicks the status-bar element, THE SYSTEM SHALL open Hakobi settings on the General subtab (where the "Show audit log" button lives).
+- [ ] WHEN the user clicks the status-bar element, THE SYSTEM SHALL open the Hakobi settings tab (where the "Show audit log" row lives).
 
 **IO Timeout Criteria (PRD/F11)**
 - [ ] WHEN a per-file read or write exceeds `globalSettings.perFileTimeoutMs`, THE SYSTEM SHALL skip the file with `errorCode: io-timeout`.
