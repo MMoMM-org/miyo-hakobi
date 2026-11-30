@@ -135,6 +135,8 @@ const REGION_ELEMENT: Record<ShotRegion, string> = {
 /** Hides caret, tooltips, notices and the status bar; blurs the focus. */
 const CLEAN_CSS = "*, *::before, *::after { caret-color: transparent !important; } .tooltip, .notice-container, .notice, .status-bar { display: none !important; }";
 const MARK = "data-hakobi-shot";
+/** Margin kept around a settings page's content when its empty space is trimmed. */
+const CONTENT_PAD = 24;
 if (/["\\\n]/.test(CLEAN_CSS)) throw new Error("CLEAN_CSS must not need escaping");
 
 export interface RegionProbe {
@@ -149,6 +151,7 @@ export interface RegionProbe {
 /**
  * Finds the region, marks its window with `token` (so the run can find that
  * window's CDP target) and applies the clean state there. Returns its probe.
+ * A settings page ("settings-content") is trimmed to its content plus a margin.
  */
 export function probeRegionSnippet(region: ShotRegion, token: string): string {
 	return `(() => {
@@ -160,8 +163,21 @@ export function probeRegionSnippet(region: ShotRegion, token: string): string {
 		if (!style) { style = doc.createElement("style"); style.setAttribute(${textLiteral(MARK)}, ""); doc.head.append(style); }
 		style.textContent = "${CLEAN_CSS}";
 		if (doc.activeElement && doc.activeElement !== doc.body) doc.activeElement.blur();
-		const scroller = el.matches(".vertical-tab-content") ? el : el.querySelector(".vertical-tab-content, .modal-content") || el;
-		const b = el.getBoundingClientRect();
+		const scroller = el.matches(".vertical-tab-content") ? el : el.querySelector(".vertical-tab-content") || el.querySelector(".modal-content") || el;
+		let b = el.getBoundingClientRect();
+		if (${region === "settings-content" ? "true" : "false"}) {
+			let c = el;
+			while (c.children.length === 1) c = c.children[0];
+			const parts = [...c.children].map((k) => k.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+			if (parts.length > 0) {
+				const pad = ${CONTENT_PAD};
+				const left = Math.max(b.left, Math.min(...parts.map((r) => r.left)) - pad);
+				const top = Math.max(b.top, Math.min(...parts.map((r) => r.top)) - pad);
+				const right = Math.min(b.right, Math.max(...parts.map((r) => r.right)) + pad);
+				const bottom = Math.min(b.bottom, Math.max(...parts.map((r) => r.bottom)) + pad);
+				b = { x: left, y: top, width: right - left, height: bottom - top };
+			}
+		}
 		return {
 			found: true,
 			inMain: doc === document,

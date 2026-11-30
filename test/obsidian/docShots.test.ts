@@ -108,6 +108,12 @@ describe("snippets", () => {
 		expect(editRuleSnippet("Reading list")).toContain('[aria-label="Edit"]');
 	});
 
+	it("trim only settings pages to their content and measure the tab's scroller", () => {
+		expect(probeRegionSnippet("settings-content", "tok-1")).toContain("if (true)");
+		expect(probeRegionSnippet("settings", "tok-1")).toContain("if (false)");
+		expect(probeRegionSnippet("settings", "tok-1")).toContain('el.querySelector(".vertical-tab-content") ||');
+	});
+
 	it("refuse names that are not plain text", () => {
 		expect(() => editRuleSnippet('x"); evil(); ("')).toThrow(/Not a plain UI text/);
 		expect(() => probeRegionSnippet("dialog", "bad token!")).toThrow(/Not a plain UI text/);
