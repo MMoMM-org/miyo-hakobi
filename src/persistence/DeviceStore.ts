@@ -152,6 +152,16 @@ export class DeviceStore {
     return flag ?? false;
   }
 
+  /**
+   * Returns a shallow copy of the per-rule enablement map. Loads device.json
+   * (initialising it if missing or corrupt). Mutating the returned object does
+   * not change the store.
+   */
+  async enablementSnapshot(): Promise<Readonly<Record<RuleId, boolean>>> {
+    await this.ensureLoaded();
+    return { ...this.cache!.ruleEnablement };
+  }
+
   /** Sets the enablement flag for a rule and persists. */
   async setEnabled(ruleId: RuleId, enabled: boolean): Promise<void> {
     await this.ensureLoaded();

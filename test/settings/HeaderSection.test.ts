@@ -1,5 +1,5 @@
 /**
- * Tests for HeaderSection — the manifest-driven header above the settings subtab row.
+ * Tests for HeaderSection — the manifest-driven header as the first row of the settings tab.
  *
  * Covers: name, version, author link, GitHub repo link, no funding links,
  * inlined hanko image (no runtime resolver), curated tagline, and the
@@ -52,20 +52,14 @@ describe("HeaderSection", () => {
 	});
 
 	it("injects manifest.name text into the container", () => {
-		const section = new HeaderSection({
-			plugin: { manifest: BASE_MANIFEST },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: BASE_MANIFEST } });
+		section.render(containerEl);
 		expect(containerEl.textContent).toContain("MiYo Hakobi");
 	});
 
 	it("renders the manifest-driven identity line with name, version, author link, and Documentation link", () => {
-		const section = new HeaderSection({
-			plugin: { manifest: BASE_MANIFEST },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: BASE_MANIFEST } });
+		section.render(containerEl);
 		const identity = containerEl.querySelector(".hakobi-header-identity");
 		expect(identity).not.toBeNull();
 		expect(identity?.textContent).toContain("MiYo Hakobi");
@@ -75,11 +69,8 @@ describe("HeaderSection", () => {
 	});
 
 	it("does NOT use manifest.description in the header — the in-plugin tagline is curated separately", () => {
-		const section = new HeaderSection({
-			plugin: { manifest: BASE_MANIFEST },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: BASE_MANIFEST } });
+		section.render(containerEl);
 		// The verbose manifest description is reserved for Obsidian's plugin
 		// listing; the header shows a punchy curated tagline instead.
 		expect(containerEl.textContent).not.toContain(
@@ -89,11 +80,8 @@ describe("HeaderSection", () => {
 	});
 
 	it("renders an <a> with href === manifest.authorUrl containing author display name", () => {
-		const section = new HeaderSection({
-			plugin: { manifest: BASE_MANIFEST },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: BASE_MANIFEST } });
+		section.render(containerEl);
 		const anchors = Array.from(containerEl.querySelectorAll("a"));
 		const authorLink = anchors.find(
 			(a) => a.getAttribute("href") === "https://www.mmomm.org",
@@ -104,11 +92,8 @@ describe("HeaderSection", () => {
 	});
 
 	it("renders the Documentation link pointing at the GitHub repo URL", () => {
-		const section = new HeaderSection({
-			plugin: { manifest: BASE_MANIFEST },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: BASE_MANIFEST } });
+		section.render(containerEl);
 		const anchors = Array.from(containerEl.querySelectorAll("a"));
 		const repoLink = anchors.find(
 			(a) =>
@@ -121,11 +106,8 @@ describe("HeaderSection", () => {
 	});
 
 	it("does NOT render funding links — Obsidian's Community Plugins UI surfaces manifest.fundingUrl on the listing page", () => {
-		const section = new HeaderSection({
-			plugin: { manifest: BASE_MANIFEST },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: BASE_MANIFEST } });
+		section.render(containerEl);
 		const anchors = Array.from(containerEl.querySelectorAll("a"));
 		// None of the funding URLs from BASE_MANIFEST.fundingUrl should appear.
 		const fundingHrefs = [
@@ -144,22 +126,16 @@ describe("HeaderSection", () => {
 			...BASE_MANIFEST,
 			fundingUrl: "https://example.com/sponsor",
 		};
-		const sectionStr = new HeaderSection({
-			plugin: { manifest: stringFundingManifest },
-			containerEl,
-		});
-		sectionStr.render();
+		const sectionStr = new HeaderSection({ plugin: { manifest: stringFundingManifest } });
+		sectionStr.render(containerEl);
 		expect(
 			containerEl.querySelector("a[href='https://example.com/sponsor']"),
 		).toBeNull();
 	});
 
 	it("all <a> elements have the external-link class (Obsidian convention)", () => {
-		const section = new HeaderSection({
-			plugin: { manifest: BASE_MANIFEST },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: BASE_MANIFEST } });
+		section.render(containerEl);
 		const anchors = Array.from(containerEl.querySelectorAll("a"));
 		expect(anchors.length).toBeGreaterThan(0);
 		for (const anchor of anchors) {
@@ -168,11 +144,8 @@ describe("HeaderSection", () => {
 	});
 
 	it("renders exactly 2 anchors (author + Documentation) with valid hrefs", () => {
-		const section = new HeaderSection({
-			plugin: { manifest: BASE_MANIFEST },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: BASE_MANIFEST } });
+		section.render(containerEl);
 		const anchors = Array.from(containerEl.querySelectorAll("a"));
 		expect(anchors).toHaveLength(2);
 		for (const anchor of anchors) {
@@ -183,11 +156,8 @@ describe("HeaderSection", () => {
 	it("renders author name as plain text (no anchor) when authorUrl is absent", () => {
 		const { authorUrl: _dropped, ...manifestWithoutAuthorUrl } = BASE_MANIFEST;
 		void _dropped;
-		const section = new HeaderSection({
-			plugin: { manifest: manifestWithoutAuthorUrl },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: manifestWithoutAuthorUrl } });
+		section.render(containerEl);
 		// Author display name must still appear somewhere in the output
 		expect(containerEl.textContent).toContain("Marcus Breiden");
 		// There must be NO anchor element with an empty href (broken anchor)
@@ -208,11 +178,8 @@ describe("HeaderSection", () => {
 	// -----------------------------------------------------------------------
 
 	it("renders the hanko <img> without a runtime resolver — src is a non-empty string from the bundled import", () => {
-		const section = new HeaderSection({
-			plugin: { manifest: BASE_MANIFEST },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: BASE_MANIFEST } });
+		section.render(containerEl);
 		const img = containerEl.querySelector<HTMLImageElement>(
 			"img.hakobi-header-hanko",
 		);
@@ -231,11 +198,8 @@ describe("HeaderSection", () => {
 	// -----------------------------------------------------------------------
 
 	it("renders the curated tagline 'Scheduled Vault Import/Export' regardless of manifest.description", () => {
-		const section = new HeaderSection({
-			plugin: { manifest: BASE_MANIFEST },
-			containerEl,
-		});
-		section.render();
+		const section = new HeaderSection({ plugin: { manifest: BASE_MANIFEST } });
+		section.render(containerEl);
 		const tagline = containerEl.querySelector(".hakobi-tagline");
 		expect(tagline).not.toBeNull();
 		expect(tagline?.textContent).toBe("Scheduled Vault Import/Export");

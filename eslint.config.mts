@@ -35,6 +35,7 @@ export default defineConfig(
 		"test/__mocks__/**",
 		"test/**/*.test.ts",
 		"test/**/helpers.ts",
+		"test/**/harness.ts",
 		"test/live/_helpers/**",
 		// Dev tooling (Node, not plugin code): type-checked via tsconfig.devtools.json in `npm run lint` instead
 		// (also covers esbuild.shared.mjs and test/build/**, ignored above/below as test files).

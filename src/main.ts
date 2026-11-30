@@ -8,7 +8,8 @@
 //
 //   NodeFs → VaultIo → AuditLog + Rotation → RuleStore → DeviceStore
 //   → InFlightRegistry → ImportRunner + ExportRunner → StatusBar
-//   → Scheduler → SettingsTab → CommandRegistry
+//   → Scheduler → SettingsModel + SettingsContext → SettingsTab
+//   → CommandRegistry
 //
 // chooseFsFolder seam:
 //   The folder picker is wired to Electron's dialog.showOpenDialog via the
@@ -20,7 +21,7 @@
 //   `external` in esbuild.config.mjs so nothing is bundled; the call resolves
 //   via Obsidian's renderer at runtime only.
 
-import { Plugin, Menu } from "obsidian";
+import { Plugin } from "obsidian";
 
 import { NodeFs } from "./fs/NodeFs";
 import { VaultIo } from "./vault/VaultIo";
@@ -38,10 +39,10 @@ import { RulePickerModal } from "./ui/RulePickerModal";
 import { VaultFolderPickerModal } from "./ui/VaultFolderPickerModal";
 import * as Notices from "./ui/Notices";
 import { HeaderSection } from "./settings/HeaderSection";
-import { GeneralSubtab, ConfirmModal } from "./settings/subtabs/GeneralSubtab";
-import { ImportSubtab } from "./settings/subtabs/ImportSubtab";
-import { ExportSubtab } from "./settings/subtabs/ExportSubtab";
 import { HakobiSettingsTab } from "./settings/SettingsTab";
+import { SettingsModel } from "./settings/SettingsModel";
+import { buildSettingsContext } from "./settings/buildSettingsContext";
+import { registerHakobiIcon } from "./settings/icon";
 import { ImportRuleEditor } from "./settings/editor/ImportRuleEditor";
 import { ExportRuleEditor } from "./settings/editor/ExportRuleEditor";
 import { validateRuleAtRunTime } from "./domain/scope";
@@ -53,13 +54,11 @@ import type { ExportRule } from "./domain/rule";
 
 export default class HakobiPlugin extends Plugin {
   private scheduler!: Scheduler;
-  // Hold a reference to settingsTab so StatusBar.openSettings can deep-link.
-  private settingsTab!: HakobiSettingsTab;
   // Hold globalSettings in memory after load; refreshed by saveGlobalSettings.
   private globalSettings: GlobalSettings = { ...DEFAULT_GLOBAL_SETTINGS };
 
   async onload(): Promise<void> {
-    // Live read: the General save wrapper updates this.globalSettings in memory.
+    // Live read: the settings save wrapper updates this.globalSettings in memory.
     setDebugSource(() => this.globalSettings.debugLogging);
     log.lifecycle(`[Hakobi] plugin loading (${this.manifest.version})`);
 
@@ -193,25 +192,19 @@ export default class HakobiPlugin extends Plugin {
     // ------------------------------------------------------------------
 
     // ------------------------------------------------------------------
-    // 11. StatusBar — opens settings on click. Uses settingsTab reference
-    //     captured after construction (below).
+    // 11. StatusBar — a click opens the Hakobi tab root (SDD ADR-6). Obsidian
+    //     renders the declarative definitions itself; no display() call.
     // ------------------------------------------------------------------
     const statusBar = new StatusBar({
       plugin: this,
-      openSettings: (subtab) => {
-        if (this.settingsTab) {
-          // Try to open via Obsidian's built-in settings modal first.
-          // app.setting is not in the TS types but is present at runtime.
-          const setting = (this.app as unknown as Record<string, unknown>)["setting"] as
-            | { open(): void; openTabById(id: string): void }
-            | undefined;
-          if (setting) {
-            setting.open();
-            setting.openTabById(this.manifest.id);
-          }
-          // Deep-link to the requested subtab.
-          this.settingsTab.display(subtab);
-        }
+      openSettings: () => {
+        // app.setting is not in the TS types but is present at runtime.
+        const setting = (this.app as unknown as Record<string, unknown>)["setting"] as
+          | { open(): void; openTabById(id: string): void }
+          | undefined;
+        if (!setting) return;
+        setting.open();
+        setting.openTabById(this.manifest.id);
       },
     });
 
@@ -228,36 +221,7 @@ export default class HakobiPlugin extends Plugin {
     });
 
     // ------------------------------------------------------------------
-    // 12. Shared confirm seam — production wires ConfirmModal
-    // ------------------------------------------------------------------
-    const confirm = (msg: string): Promise<boolean> =>
-      new ConfirmModal(this.app, msg).show();
-
-    // ------------------------------------------------------------------
-    // 13. Overflow menu seam — production wires Obsidian Menu
-    // ------------------------------------------------------------------
-    const openOverflowMenu = (
-      anchor: HTMLElement,
-      items: { label: string; onClick: () => void }[],
-    ): void => {
-      const menu = new Menu();
-      for (const item of items) {
-        menu.addItem((i) => i.setTitle(item.label).onClick(item.onClick));
-      }
-      // Anchor the menu under the button it belongs to. A synthetic
-      // MouseEvent is not enough here: showAtMouseEvent derives its target
-      // and owning document from the event, and a constructed event carries
-      // neither, which drops the menu at the viewport edge instead of at the
-      // button. showAtPosition takes both explicitly.
-      const rect = anchor.getBoundingClientRect();
-      menu.showAtPosition(
-        { x: rect.left, y: rect.bottom },
-        anchor.ownerDocument,
-      );
-    };
-
-    // ------------------------------------------------------------------
-    // 14. chooseFsFolder seam — Electron dialog.showOpenDialog
+    // 12. chooseFsFolder seam — Electron dialog.showOpenDialog
     // ------------------------------------------------------------------
     // Resolves Electron's dialog via the renderer's runtime require chain:
     //   1. `electron.remote.dialog`     — older Electron builds
@@ -299,7 +263,7 @@ export default class HakobiPlugin extends Plugin {
     };
 
     // ------------------------------------------------------------------
-    // 15. openInDefaultApp seam (GeneralSubtab)
+    // 13. openInDefaultApp seam (audit log group)
     // ------------------------------------------------------------------
     const openInDefaultApp = async (absPath: string): Promise<void> => {
       // openWithDefaultApp is a prototype method on app that reads `this`, so
@@ -321,7 +285,7 @@ export default class HakobiPlugin extends Plugin {
     };
 
     // ------------------------------------------------------------------
-    // 16. Audit file helpers for GeneralSubtab
+    // 14. Audit file helpers for the audit log group
     // ------------------------------------------------------------------
     // NOTE: date is computed inside the closure so it stays correct across
     // UTC month boundaries (the plugin can stay loaded for hours/days).
@@ -341,7 +305,7 @@ export default class HakobiPlugin extends Plugin {
     };
 
     // ------------------------------------------------------------------
-    // 17. Rule editors
+    // 15. Rule editors
     // ------------------------------------------------------------------
     const chooseVaultFolder = (): Promise<string | undefined> =>
       VaultFolderPickerModal.pick(this.app, "Pick a vault folder");
@@ -353,6 +317,7 @@ export default class HakobiPlugin extends Plugin {
       pluginDir: pluginDirAbs,
       chooseFsFolder,
       chooseVaultFolder,
+      notices: Notices,
     });
 
     const exportRuleEditor = new ExportRuleEditor({
@@ -362,61 +327,42 @@ export default class HakobiPlugin extends Plugin {
       pluginDir: pluginDirAbs,
       chooseFsFolder,
       chooseVaultFolder,
+      notices: Notices,
     });
 
     // ------------------------------------------------------------------
-    // 18. Subtabs
+    // 16. Settings model + context — the synchronous snapshot and the seam
+    //     every definition builder reads (SDD ADR-1). this.globalSettings is
+    //     already loaded from ruleStore above.
     // ------------------------------------------------------------------
-    const generalSubtab = new GeneralSubtab({
-      ruleStore: {
-        loadGlobalSettings: async () => {
-          const s = await ruleStore.loadGlobalSettings();
-          // Keep in-memory copy fresh when the user saves settings
-          this.globalSettings = s;
-          return s;
-        },
-        saveGlobalSettings: async (s) => {
-          this.globalSettings = s;
-          await ruleStore.saveGlobalSettings(s);
-          // Trigger rotation check with new retention/size settings (best-effort)
-          rotation.checkAndRotate({
-            maxBytes: s.auditMaxBytes,
-            retentionDays: s.auditRetentionDays,
-          }).catch(() => undefined);
-        },
+    const settingsModel = new SettingsModel({
+      ruleStore,
+      deviceStore,
+      scheduler: this.scheduler,
+      notices: Notices,
+      getGlobalSettings: () => this.globalSettings,
+    });
+
+    const settingsContext = buildSettingsContext({
+      app: this.app,
+      model: settingsModel,
+      notices: Notices,
+      editors: { importEditor: importRuleEditor, exportEditor: exportRuleEditor },
+      setLiveSettings: (s) => {
+        this.globalSettings = s;
       },
-      auditLog,
-      notices: Notices,
-      auditFilePresent,
-      currentMonthAuditPath,
-      openInDefaultApp,
-      confirm,
-    });
-
-    const importSubtab = new ImportSubtab({
-      ruleStore,
-      deviceStore,
-      scheduler: this.scheduler,
-      importRuleEditor,
-      notices: Notices,
-      confirm,
-      openOverflowMenu,
-      plugin: this,
-    });
-
-    const exportSubtab = new ExportSubtab({
-      ruleStore,
-      deviceStore,
-      scheduler: this.scheduler,
-      exportRuleEditor,
-      notices: Notices,
-      confirm,
-      openOverflowMenu,
-      plugin: this,
+      persistSettings: (s) => ruleStore.saveGlobalSettings(s),
+      rotate: (opts) => rotation.checkAndRotate(opts),
+      audit: {
+        filePresent: auditFilePresent,
+        currentMonthPath: currentMonthAuditPath,
+        openInDefaultApp,
+        purgeAll: () => auditLog.purgeAll(),
+      },
     });
 
     // ------------------------------------------------------------------
-    // 19. HeaderSection — always gets containerEl from SettingsTab.render()
+    // 17. HeaderSection — the header row passes its element to render()
     //
     // The hanko image is inlined into main.js by esbuild's dataurl loader,
     // so no runtime asset-path plumbing is needed here. Required for BRAT /
@@ -425,26 +371,28 @@ export default class HakobiPlugin extends Plugin {
     // ------------------------------------------------------------------
     const headerSection = new HeaderSection({
       plugin: this,
-      // containerEl is supplied by SettingsTab when it calls render(containerEl);
-      // this placeholder element satisfies the type contract and is never rendered
-      // into — SettingsTab always passes the real target via render(containerEl).
-      // `activeWindow` is an Obsidian runtime global; fall back to `window` in
-      // test environments (jsdom) where activeWindow is not defined.
-      containerEl: (typeof activeWindow !== "undefined" ? activeWindow : window).document.createElement("div"),
     });
 
     // ------------------------------------------------------------------
-    // 20. SettingsTab
+    // 18. SettingsTab — getSettingDefinitions() runs inside addSettingTab(),
+    //     so the icon and the model snapshot must be ready first (step 20).
     // ------------------------------------------------------------------
-    this.settingsTab = new HakobiSettingsTab(this.app, this, {
-      headerSection,
-      generalSubtab,
-      importSubtab,
-      exportSubtab,
+    registerHakobiIcon();
+    try {
+      await settingsModel.load();
+    } catch (err) {
+      // Don't abort plugin load: the tab shows defaults/empty lists until the
+      // next refresh, and scheduling below does not depend on the snapshot.
+      log.error("[Hakobi] couldn't load settings snapshot:", err);
+    }
+    const settingsTab = new HakobiSettingsTab(this.app, this, {
+      model: settingsModel,
+      ctx: settingsContext,
+      header: headerSection,
     });
 
     // ------------------------------------------------------------------
-    // 21. CommandRegistry — `selectRule` seam wired to RulePickerModal so
+    // 19. CommandRegistry — `selectRule` seam wired to RulePickerModal so
     //     the four "Run an import/export rule…" + "Dry-run an import/export
     //     rule…" commands actually present a fuzzy picker instead of no-op'ing.
     // ------------------------------------------------------------------
@@ -458,17 +406,17 @@ export default class HakobiPlugin extends Plugin {
     commandRegistry.registerAll();
 
     // ------------------------------------------------------------------
-    // 22. Register settings tab with Obsidian
+    // 20. Register settings tab with Obsidian
     // ------------------------------------------------------------------
-    this.addSettingTab(this.settingsTab);
+    this.addSettingTab(settingsTab);
 
     // ------------------------------------------------------------------
-    // 23. Start the scheduler (kicks off timers for enabled rules)
+    // 21. Start the scheduler (kicks off timers for enabled rules)
     // ------------------------------------------------------------------
     await this.scheduler.start();
 
     // ------------------------------------------------------------------
-    // 24. Initial run on plugin start — fire one tick per enabled rule
+    // 22. Initial run on plugin start — fire one tick per enabled rule
     //     so the user sees activity right after enabling/installing
     //     instead of waiting for the next interval boundary.
     //

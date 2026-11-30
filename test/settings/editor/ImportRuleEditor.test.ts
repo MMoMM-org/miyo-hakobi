@@ -37,7 +37,9 @@ function makeDeps(overrides: Partial<ImportRuleEditorDeps> = {}): ImportRuleEdit
 		ruleStore: {
 			add: vi.fn(async (r) => [r]),
 			update: vi.fn(async () => []),
+			getById: vi.fn((id: RuleId) => (id === EXISTING_RULE.id ? EXISTING_RULE : undefined)),
 		},
+		notices: { transient: vi.fn() },
 		deviceStore: {
 			markCreatedHere: vi.fn(async () => {}),
 			setEnabled: vi.fn(async () => {}),
@@ -529,5 +531,40 @@ describe("ImportRuleEditor", () => {
 		const addedRule = (deps.ruleStore.add as ReturnType<typeof vi.fn>).mock
 			.calls[0][0] as ImportRule;
 		expect(addedRule.sourcePath).toBe("/users/m/voice/memos");
+	});
+
+	it("edit of a rule that no longer exists shows a notice, skips update/add and calls onDone(undefined)", async () => {
+		const transient = vi.fn();
+		const missingDeps = makeDeps({
+			ruleStore: {
+				add: vi.fn(async (r) => [r]),
+				update: vi.fn(async () => []),
+				getById: vi.fn(() => undefined),
+			},
+			notices: { transient },
+		});
+		const onDone = vi.fn();
+		new ImportRuleEditor(missingDeps).renderForEdit(container, EXISTING_RULE, onDone);
+
+		const saveBtn = container.querySelector<HTMLButtonElement>('button[data-action="save"]')!;
+		expect(saveBtn.disabled).toBe(false);
+		saveBtn.click();
+		await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+		expect(transient).toHaveBeenCalledWith("This rule no longer exists");
+		expect(missingDeps.ruleStore.update).not.toHaveBeenCalled();
+		expect(missingDeps.ruleStore.add).not.toHaveBeenCalled();
+		expect(onDone).toHaveBeenCalledWith(undefined);
+	});
+
+	it("edit of a rule that still exists updates it and shows no notice", async () => {
+		const onDone = vi.fn();
+		new ImportRuleEditor(deps).renderForEdit(container, EXISTING_RULE, onDone);
+		container.querySelector<HTMLButtonElement>('button[data-action="save"]')!.click();
+		await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+		expect(deps.notices.transient).not.toHaveBeenCalled();
+		expect(deps.ruleStore.update).toHaveBeenCalledTimes(1);
+		expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: EXISTING_RULE.id }));
 	});
 });

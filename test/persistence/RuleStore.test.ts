@@ -667,3 +667,78 @@ describe("warnings type contract", () => {
 		}
 	});
 });
+
+// ---------------------------------------------------------------------------
+// list() — synchronous read accessor (T1.3, ADR-1)
+// ---------------------------------------------------------------------------
+
+describe("RuleStore.list()", () => {
+	it("returns an empty array before load()", () => {
+		const store = new RuleStore(makeFakeAdapter(null));
+
+		expect(store.list()).toEqual([]);
+	});
+
+	it("returns the cached rules after load()", async () => {
+		const adapter = makeFakeAdapter(null);
+		const rule = makeImportRule();
+		await new RuleStore(adapter).save([rule]);
+
+		const store = new RuleStore(adapter);
+		const { rules } = await store.load();
+
+		expect(store.list()).toEqual(rules);
+		expect(store.list()).toHaveLength(1);
+	});
+
+	it("reflects a rule added via add()", async () => {
+		const store = new RuleStore(makeFakeAdapter(null));
+		const rule = makeImportRule();
+
+		await store.add(rule);
+
+		expect(store.list()).toEqual([rule]);
+	});
+
+	it("reflects a rule changed via update()", async () => {
+		const store = new RuleStore(makeFakeAdapter(null));
+		const rule = makeImportRule();
+		await store.add(rule);
+
+		await store.update(rule.id, { name: "Renamed" });
+
+		expect(store.list()[0]?.name).toBe("Renamed");
+	});
+
+	it("reflects a rule removed via remove()", async () => {
+		const store = new RuleStore(makeFakeAdapter(null));
+		const rule = makeImportRule();
+		await store.add(rule);
+
+		await store.remove(rule.id);
+
+		expect(store.list()).toEqual([]);
+	});
+
+	it("reflects the rules cached by loadGlobalSettings()", async () => {
+		const adapter = makeFakeAdapter(null);
+		await new RuleStore(adapter).save([makeImportRule()]);
+
+		const store = new RuleStore(adapter);
+		await store.loadGlobalSettings();
+
+		expect(store.list()).toHaveLength(1);
+	});
+
+	it("returns a copy: mutating the result does not change the store", async () => {
+		const store = new RuleStore(makeFakeAdapter(null));
+		const rule = makeImportRule();
+		await store.add(rule);
+
+		const result = store.list() as Rule[];
+		result.push(makeImportRule({ id: "rule-id-2" as ImportRule["id"] }));
+		result.splice(0, 1);
+
+		expect(store.list()).toEqual([rule]);
+	});
+});

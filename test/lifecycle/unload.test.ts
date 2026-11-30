@@ -266,4 +266,25 @@ describe("HakobiPlugin lifecycle", () => {
       expect(cycle2DomEventCalls).toBeGreaterThanOrEqual(cycle1DomEventCalls * 2);
     },
   );
+
+  it("detaches the settings model's onChange on unload so late refreshes never update the tab", async () => {
+    const { Scheduler } = await import("../../src/scheduler/Scheduler");
+    vi.spyOn(Scheduler.prototype, "start").mockResolvedValue(undefined);
+    vi.spyOn(Scheduler.prototype, "stop").mockImplementation(() => {});
+    const { Rotation } = await import("../../src/audit/Rotation");
+    vi.spyOn(Rotation.prototype, "checkAndRotate").mockResolvedValue(undefined);
+
+    const plugin = await makePlugin();
+    await plugin.onload();
+    const [tab] = (plugin.addSettingTab as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      { update(): void; deps: { model: { refresh(): Promise<void> } } },
+    ];
+    const update = vi.spyOn(tab, "update");
+
+    plugin.onunload();
+    (plugin as unknown as { _runCleanup(): void })._runCleanup();
+    await tab.deps.model.refresh();
+
+    expect(update).not.toHaveBeenCalled();
+  });
 });

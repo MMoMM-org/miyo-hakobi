@@ -5,7 +5,7 @@
 // The unit tests cover the logger, the Scheduler counters and the main.ts
 // wiring separately. This file drives one real plugin through the whole story
 // with fake timers: tick lines gated by the switch, the live flip through the
-// General save wrapper, exactly one counts-only summary after 24 h, and a
+// settings tab (setControlValue), exactly one counts-only summary after 24 h, and a
 // clean teardown. Only the ImportRunner.run seam is faked.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -13,23 +13,12 @@ import { App, Plugin } from "obsidian";
 import { log, setDebugSource } from "../src/util/logger";
 import { ImportRunner } from "../src/runner/ImportRunner";
 import { DAILY_SUMMARY_INTERVAL_MS } from "../src/scheduler/ActivityTotals";
-import type { GlobalSettings } from "../src/types/index";
 
-const captured: Record<string, Record<string, unknown>> = {};
-
-vi.mock("../src/settings/subtabs/GeneralSubtab", async (orig) => {
-  const m = await orig<typeof import("../src/settings/subtabs/GeneralSubtab")>();
-  const Orig = m.GeneralSubtab as unknown as new (deps: Record<string, unknown>) => object;
-  return {
-    ...m,
-    GeneralSubtab: class extends Orig {
-      constructor(deps: Record<string, unknown>) {
-        super(deps);
-        captured["GeneralSubtab"] = deps;
-      }
-    },
-  };
-});
+/** The registered settings tab: the user-facing seam for the debug switch. */
+function settingsTab(plugin: Plugin): { setControlValue(key: string, value: unknown): Promise<void> } {
+  const calls = (plugin.addSettingTab as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+  return calls[0]?.[0] as { setControlValue(key: string, value: unknown): Promise<void> };
+}
 
 type TestPlugin = InstanceType<typeof import("../src/main").default> & Plugin;
 
@@ -93,7 +82,6 @@ describe("debug logging switch and daily summary, end to end (#18)", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    delete captured["GeneralSubtab"];
     debugSpy = vi.spyOn(console, "debug").mockImplementation(() => undefined);
     runSpy = vi
       .spyOn(ImportRunner.prototype, "run")
@@ -125,19 +113,12 @@ describe("debug logging switch and daily summary, end to end (#18)", () => {
     expect(all.some((l) => l.includes("plugin loaded"))).toBe(true);
   });
 
-  it("toggling on through the General save wrapper makes the next run write tick lines", async () => {
+  it("toggling on through the settings tab makes the next run write tick lines", async () => {
     plugin = await loadPluginWithRule();
     await vi.advanceTimersByTimeAsync(GRACE_MS + INTERVAL_MS);
     expect(tickLines(debugLines(debugSpy))).toEqual([]);
 
-    const deps = captured["GeneralSubtab"] as unknown as {
-      ruleStore: {
-        loadGlobalSettings: () => Promise<GlobalSettings>;
-        saveGlobalSettings: (s: GlobalSettings) => Promise<void>;
-      };
-    };
-    const current = await deps.ruleStore.loadGlobalSettings();
-    await deps.ruleStore.saveGlobalSettings({ ...current, debugLogging: true });
+    await settingsTab(plugin).setControlValue("debugLogging", true);
 
     debugSpy.mockClear();
     await vi.advanceTimersByTimeAsync(INTERVAL_MS);
@@ -163,16 +144,7 @@ describe("debug logging switch and daily summary, end to end (#18)", () => {
   it("onunload then _runCleanup clears every interval the plugin registered and log.debug stays silent", async () => {
     const clearSpy = vi.spyOn(window, "clearInterval");
     plugin = await loadPluginWithRule();
-    const deps = captured["GeneralSubtab"] as unknown as {
-      ruleStore: {
-        loadGlobalSettings: () => Promise<GlobalSettings>;
-        saveGlobalSettings: (s: GlobalSettings) => Promise<void>;
-      };
-    };
-    await deps.ruleStore.saveGlobalSettings({
-      ...(await deps.ruleStore.loadGlobalSettings()),
-      debugLogging: true,
-    });
+    await settingsTab(plugin).setControlValue("debugLogging", true);
     await vi.advanceTimersByTimeAsync(GRACE_MS + 1);
 
     // Scoped to this plugin: its registered intervals (rule timer + summary

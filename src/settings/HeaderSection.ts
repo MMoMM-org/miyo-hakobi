@@ -1,5 +1,5 @@
 /**
- * HeaderSection — persistent header rendered above the subtab row in the SettingsTab.
+ * HeaderSection — persistent header rendered as the first row of the SettingsTab.
  *
  * Why this file exists: the header surfaces plugin identity (name, version, author,
  * documentation link) sourced directly from manifest.json plus the Hakobi hanko
@@ -40,7 +40,6 @@ import hankoUrl from "../../assets/hakobi_hanko_144.png";
 
 interface HeaderSectionDeps {
 	plugin: { manifest: PluginManifest };
-	containerEl: HTMLElement;
 }
 
 /** Hardcoded GitHub repository URL — the only hard-coded URL in this file. */
@@ -95,28 +94,21 @@ function appendSep(parentEl: HTMLElement): void {
 
 export class HeaderSection {
 	private readonly plugin: { manifest: PluginManifest };
-	private readonly containerEl: HTMLElement;
 
 	constructor(deps: HeaderSectionDeps) {
 		this.plugin = deps.plugin;
-		this.containerEl = deps.containerEl;
 	}
 
 	/**
-	 * Populates a container with the plugin header.
-	 *
-	 * @param containerEl — target element to render into; overrides the
-	 *   constructor-captured containerEl when provided. The orchestrator
-	 *   (SettingsTab) always supplies this so the header lands in the correct
-	 *   layout slot regardless of how deps are wired.
+	 * Populates a container with the plugin header. The caller owns the
+	 * container (the declarative header row, or the legacy tab's header slot).
 	 */
-	render(containerEl?: HTMLElement): void {
+	render(containerEl: HTMLElement): void {
 		const { manifest } = this.plugin;
-		const target = containerEl ?? this.containerEl;
 
 		// Obsidian's augmented DOM helpers are prototype methods that read `this`,
 		// so we MUST invoke them as methods on the element.
-		const targetEl = target as unknown as {
+		const targetEl = containerEl as unknown as {
 			createDiv(opts?: { cls?: string }): HTMLElement;
 			createEl(
 				tag: string,

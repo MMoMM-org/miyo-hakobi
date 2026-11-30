@@ -1,12 +1,13 @@
 # Live testing
 
-Hakobi has three ways to see the plugin outside the unit tests:
+Hakobi has three ways to see the plugin outside the unit tests, plus a screenshot tool for the docs:
 
 | What | Where | Real Obsidian? |
 |------|-------|----------------|
 | `npm run test:live` | `test/live/`: vault-backed E2E tests on real disk against the Obsidian mock | No |
 | `npm run dev` + the dev vault `test/Hakobi/` | your own Obsidian, Hot Reload ([Development guide](development.md#test-vault)) | Yes, your profile |
 | `npm run live:open` | a throw-away Obsidian with a temp profile and a temp vault (this page) | Yes, isolated |
+| `npm run docs:screenshots` | the settings pictures of the user docs, taken in a throw-away Obsidian ([below](#npm-run-docsscreenshots)) | Yes, isolated |
 
 ## `npm run live:open`
 
@@ -56,4 +57,17 @@ npm run live:open -- --help
 
 ### Code
 
-`scripts/live-open.ts` → `test/obsidian/openSession.ts` (launch, kept thin). Arguments, config, the temp-folder plan, the profile registry, version check and cleanup are separate modules in `test/obsidian/` and unit-tested in `npm test`. The code lives outside `test/live/`, whose vitest config aliases the Obsidian mock.
+`scripts/live-open.ts` → `test/obsidian/openSession.ts` → `test/obsidian/launch.ts` (launch and cleanup, kept thin; shared with `docs:screenshots`). Arguments, config, the temp-folder plan, the profile registry, version check and cleanup are separate modules in `test/obsidian/` and unit-tested in `npm test`. The code lives outside `test/live/`, whose vitest config aliases the Obsidian mock.
+
+## `npm run docs:screenshots`
+
+Takes the settings pictures of the user docs (`assets/hakobi_*.png`, used by the README and [Configuration](configuration.md)) in a real Obsidian. It launches exactly like `live:open` (same prerequisites, environment and cleanup), but on a docs vault (`test/obsidian/docsData.ts`): realistic rules with placeholder paths under `/Users/you`, all enabled on the device except one, so a page shows "2 rules, 1 off". No picture shows your machine's paths. The pattern is ported from obsidian-manabi's `docs:screenshots`.
+
+```bash
+npm run build && npm run docs:screenshots                                   # all shots
+npm run docs:screenshots -- --only hakobi_import_rule,hakobi_general_settings  # some
+```
+
+Per shot (registry in `test/obsidian/docShots.ts`): it closes dialogs, opens Hakobi's settings tab, opens the rules page and the rule's editor when the shot needs them, switches to the light theme, sets the window to 1200 px wide at 1x (taller when the content scrolls, up to 2000 px), hides the caret, tooltips, notices and the status bar, and captures the region: the whole settings dialog (main page), its content pane (rules pages) or the rule editor dialog. When the settings open in a window of their own, that window's CDP target is found by a mark and captured instead.
+
+A failed shot is reported and its image is left untouched; the run exits with code 1. Review the new images with `git diff --stat assets/` and look at them before committing.

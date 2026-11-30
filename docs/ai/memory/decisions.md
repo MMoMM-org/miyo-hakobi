@@ -1,16 +1,14 @@
 # Decisions Memory
 
-## Settings UI: mirror miyo-kado's IA pattern
+## Settings UI: declarative tab (spec 003, supersedes manual subtabs)
 
-When designing settings UIs for Hakobi (and other MiYo Obsidian plugins), follow `miyo-kado`'s layout:
+Hakobi uses an Obsidian 1.13 declarative settings tab (amended ADR-10, 2026-11-29):
 
-- **Single `PluginSettingTab`** at the top.
-- **Header section** (always visible): plugin name + tagline, author/docs/funding URLs sourced from `manifest.json` so they cannot drift from the Community Plugins listing.
-- **Manually-rendered subtabs** below the header (Obsidian doesn't ship native subtabs — implement as a row of `ButtonComponent`s with `mod-cta` on the active one + a body container that re-renders on switch).
-- **Inline expand pattern** for editors (clicking "Add X" inserts the form directly into the subtab body, not a separate Modal overlay).
+- Header row (brand, from `manifest.json`, not searchable) -> four top-level number rows (IO timeout s, audit retention days, max log size MB, stability check s).
+- Group "Rules": pages "Import rules" / "Export rules", each a list of rule rows (per-device toggle, Edit / Run now / Run dry-run). Add opens `RuleEditorModal`; delete goes through `ConfirmModal`. Page value reads "N rules, K off".
+- Group "Audit log" (Show / Purge; viewing is delegated to the OS default app, no in-tab viewer) and group "Developer" (debug logging).
+- Custom render blocks must not return the `Setting` (crashes page switching in 1.13). Sidebar icon is the ferry SVG; status bar 運 opens the tab.
 
-For Hakobi specifically: subtabs are General / Import / Export. Audit-log inspection is delegated to the OS default app via a "Show audit log" button on the General subtab — no in-tab pagination/filter UI.
+**Why:** the host renders and searches definitions, so no bespoke subtab/re-render code; a modal fits the large rule forms better than inline expand. Replaces the earlier "mirror miyo-kado: manual subtabs + inline expand" pattern.
 
-**Why:** Recognizable across the MiYo ecosystem; saves the cost of bespoke audit-viewer UI; lets users use grep/jq/their preferred tooling against raw NDJSON.
-
-**Source of truth:** Kokoro ADR for Kado's settings UI; the pattern was confirmed in this repo's SDD ADR-10 (`docs/XDD/specs/001-v0-1/solution.md`).
+**Source of truth:** Kokoro ADR for Kado's settings UI; see ADR-10 in `docs/XDD/specs/001-v0-1/solution.md` and `docs/XDD/specs/003-declarative-settings/solution.md`.

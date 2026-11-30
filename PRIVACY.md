@@ -30,7 +30,7 @@ Hakobi stores three things on your local disk, all under your vault's plugin dat
 | Per-device flags (`enabledOnThisDevice` per rule, last-run timestamps, transient run state) | `<vault>/.obsidian/plugins/miyo-hakobi/device.json` | **No** — intentionally a sibling file outside `data.json` so each device decides for itself which rules run. Newly synced rules default to `enabledOnThisDevice: false` on every device. |
 | NDJSON audit log files | `<vault>/.obsidian/plugins/miyo-hakobi/audit/YYYY-MM.ndjson` (rotated monthly) | **No** — audit files are sibling files in the plugin data directory, accessed via the adapter path API (`app.vault.adapter.getFullPath()`) rather than via Obsidian Sync's `loadData`/`saveData` channel. Obsidian Sync does not replicate them. |
 
-Defaults for the audit log: rotate monthly, cap each file at **10 MB**, retain for **90 days**. You can change these in Settings → General. A "Purge audit log" button is available in the same tab.
+Defaults for the audit log: rotate monthly, cap each file at **10 MB**, retain for **90 days**. You can change these on the main page of Settings → MiYo Hakobi. A "Purge audit log" button is in the Audit log group of the same tab.
 
 Hakobi v0.1 stores **no credentials** anywhere — there are no API tokens, no OAuth refresh tokens, no passwords, because there is no remote service to authenticate against. If a future version adds external integrations, credentials will be stored in a separate sibling file (not in `data.json`) so that Obsidian Sync does not propagate them across devices.
 
@@ -75,7 +75,7 @@ This addresses Constitution **L2 Privacy & Security**: "Audit logs and operation
 
 ## Developer console
 
-Hakobi writes to Obsidian's developer console. Nothing in it leaves your machine, and it is not stored by Hakobi. What it writes depends on the **Debug logging** switch (Settings → General → Developer, off by default). See [Debug Logging](docs/debug-logging.md) for examples.
+Hakobi writes to Obsidian's developer console. Nothing in it leaves your machine, and it is not stored by Hakobi. What it writes depends on the **Debug logging** switch (Settings → MiYo Hakobi → Developer, off by default). See [Debug Logging](docs/debug-logging.md) for examples.
 
 | State | Lines | Contains |
 |---|---|---|
@@ -148,7 +148,7 @@ Not applicable in v0.1 — Hakobi stores no credentials. If a future version add
 
 - Disabling the plugin in Obsidian's community-plugins panel stops all scheduled runs immediately and unloads all timers.
 - Uninstalling the plugin removes the plugin bundle from `<vault>/.obsidian/plugins/miyo-hakobi/`, but Obsidian preserves the plugin's data directory by default. To delete all Hakobi state, manually remove `<vault>/.obsidian/plugins/miyo-hakobi/` after uninstalling.
-- The "Purge audit log" button in Settings → General deletes all `audit/*.ndjson` files and writes a single post-purge marker entry to the new month's log.
+- The "Purge audit log" button in Settings → MiYo Hakobi → Audit log deletes all `audit/*.ndjson` files and writes a single post-purge marker entry to the new month's log.
 - Hakobi does not retain anything outside the plugin data directory.
 
 ## Dependencies and supply chain

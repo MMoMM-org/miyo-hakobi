@@ -6,7 +6,7 @@
  *   running   — one named rule is being executed right now
  *   failed    — the last attempt ended with an error
  *
- * The element responds to click → opens the General subtab of Hakobi settings.
+ * The element responds to click → opens the Hakobi settings at the top.
  * This is useful so users can quickly reconfigure a failing rule.
  *
  * Sticky-failed semantic: a failed state persists until a NEW attempt completes
@@ -26,9 +26,6 @@
 
 type State = "idle" | "running" | "failed";
 
-/** Subtabs the settings callback can receive (mirrors SettingsTab definition). */
-type SettingsSubtab = "general" | "import" | "export";
-
 export interface StatusBarDeps {
 	/** Structural slice — only the subset of Plugin that StatusBar needs. */
 	plugin: {
@@ -39,8 +36,8 @@ export interface StatusBarDeps {
 			callback: (ev: Event) => void,
 		): void;
 	};
-	/** Open the plugin settings modal at a specific subtab. */
-	openSettings: (subtab: SettingsSubtab) => void;
+	/** Open the plugin settings modal at the Hakobi tab root (SDD ADR-6). */
+	openSettings: () => void;
 }
 
 export class StatusBar {
@@ -73,7 +70,7 @@ export class StatusBar {
 				// User acknowledges the failure; clear it and open settings.
 				this.applyState("idle");
 			}
-			this.deps.openSettings("general");
+			this.deps.openSettings();
 		});
 
 		// Set initial state.

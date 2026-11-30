@@ -1,175 +1,99 @@
 /**
- * SettingsTab — orchestrator for the Hakobi settings panel.
+ * SettingsTab — the declarative Hakobi settings tab (spec 003).
  *
  * WHY this file exists:
- * ADR-10 mandates a 3-subtab information architecture (General / Import / Export)
- * with a manifest-driven header rendered once above the subtab row. This class
- * owns ONLY the layout: it creates a headerContainer (rendered once by HeaderSection),
- * a subtabRow with 3 buttons, and a bodyContainer that is emptied and re-filled
- * whenever the active subtab changes. Each subtab's content is delegated entirely
- * to its dedicated class (GeneralSubtab, ImportSubtab, ExportSubtab) — this
- * orchestrator never touches subtab content directly.
+ * Obsidian 1.13 renders and searches a tab from `getSettingDefinitions()`.
+ * This class only composes the pure definition builders over the synchronous
+ * SettingsModel snapshot, sets the sidebar icon, and maps control values
+ * through the CONTROL_KEYS table to the main.ts save wrapper. Structural
+ * changes re-render via model.onChange; control changes only sync the snapshot. It does not
+ * override `display()`: the host renders the definitions itself (SDD ADR-1,
+ * ADR-2, CON-2).
  *
- * Layout:
- *   containerEl
- *   ├── headerContainer  ← HeaderSection.render() fills this once per display()
- *   ├── subtabRow        ← 3 buttons; active button carries mod-cta
- *   └── bodyContainer    ← active subtab fills this; swapped on button click
- *
- * Subtab swap is O(1): bodyContainer.empty() + activeSubtab.render(bodyContainer).
- * The header is never re-rendered on subtab swap — only on display().
- *
- * Deep-linking: display(initialSubtab?) accepts an optional SubtabKey argument
- * so the status-bar click handler can open directly to 'general'. TypeScript
- * allows widening a base class's void method signature with optional parameters
- * in subclasses.
- *
- * Refs: SDD/ADR-10, SDD/Cross-Cutting Concepts/User Interface & UX.
+ * Refs: SDD/Internal API Changes (HakobiSettingsTab), SDD/ADR-2, SDD/ADR-6.
  */
 
-import { type App, type Plugin, PluginSettingTab } from "obsidian";
+import { type App, type Plugin, PluginSettingTab, type SettingDefinitionItem } from "obsidian";
 
-// ---------------------------------------------------------------------------
-// Public types
-// ---------------------------------------------------------------------------
-
-export type SubtabKey = "general" | "import" | "export";
+import { CONTROL_KEYS, isControlKey, type ControlKey } from "./controlValues";
+import { HAKOBI_ICON_ID } from "./icon";
+import { auditLogGroup } from "./definitions/auditLog";
+import { developerGroup } from "./definitions/developer";
+import { generalItems } from "./definitions/general";
+import { headerItem } from "./definitions/header";
+import { rulesGroup } from "./definitions/rules";
+import type { SettingsContext } from "./definitions/context";
+import type { HeaderSection } from "./HeaderSection";
+import type { SettingsModel } from "./SettingsModel";
+import type { GlobalSettings } from "../types/index";
+import { log } from "../util/logger";
 
 export interface SettingsTabDeps {
-	headerSection: { render(containerEl: HTMLElement): void };
-	generalSubtab: { render(containerEl: HTMLElement): void };
-	importSubtab: { render(containerEl: HTMLElement): void };
-	exportSubtab: { render(containerEl: HTMLElement): void };
+	model: SettingsModel;
+	ctx: SettingsContext;
+	header: HeaderSection;
 }
 
-// ---------------------------------------------------------------------------
-// Subtab metadata — drives the button row
-// ---------------------------------------------------------------------------
-
-interface SubtabMeta {
-	key: SubtabKey;
-	label: string;
-}
-
-const SUBTABS: SubtabMeta[] = [
-	{ key: "general", label: "General" },
-	{ key: "import", label: "Import" },
-	{ key: "export", label: "Export" },
-];
-
-// ---------------------------------------------------------------------------
-// Helper: call Obsidian's augmented DOM helpers as methods so `this` is bound.
-// (Yanking the helper off the element via a Record cast strips `this`-binding;
-// the real Obsidian implementations are prototype methods that read `this`.)
-// No innerHTML, no direct DOM mutation.
-// ---------------------------------------------------------------------------
-
-function createDiv(el: HTMLElement, opts?: { cls?: string }): HTMLElement {
-	return (el as unknown as { createDiv(opts?: { cls?: string }): HTMLElement }).createDiv(opts);
-}
-
-function emptyEl(el: HTMLElement): void {
-	(el as unknown as { empty(): void }).empty();
-}
-
-// ---------------------------------------------------------------------------
-// HakobiSettingsTab
-// ---------------------------------------------------------------------------
+// Widened view of a control-key entry: the host hands back `unknown` values,
+// and every definition binds a key to a control of the matching kind.
+type AnyControlKey = Omit<ControlKey, "toDisplay" | "fromDisplay"> & {
+	toDisplay(gs: GlobalSettings): unknown;
+	fromDisplay(gs: GlobalSettings, value: never): GlobalSettings;
+};
 
 export class HakobiSettingsTab extends PluginSettingTab {
 	private readonly deps: SettingsTabDeps;
-	// Obsidian's PluginSettingTab stores the Plugin at runtime but does NOT
-	// expose it on the public type. Keep our own typed reference so we can
-	// call plugin.registerDomEvent for tab-button click registration.
-	private readonly hostPlugin: Plugin;
 
 	constructor(app: App, plugin: Plugin, deps: SettingsTabDeps) {
 		super(app, plugin);
 		this.deps = deps;
-		this.hostPlugin = plugin;
+		this.icon = HAKOBI_ICON_ID;
+		deps.model.onChange = () => this.update();
+		// Detach on unload so an in-flight refresh can't update a dead tab.
+		plugin.register(() => {
+			deps.model.onChange = () => {};
+		});
+	}
+
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		const { ctx, header } = this.deps;
+		return [headerItem(header), ...generalItems(ctx), rulesGroup(ctx), auditLogGroup(ctx), developerGroup(ctx)];
+	}
+
+	/** Unknown keys return `undefined` (no control of ours uses them). */
+	getControlValue(key: string): unknown {
+		if (!isControlKey(key)) return undefined;
+		const entry: AnyControlKey = CONTROL_KEYS[key];
+		return entry.toDisplay(this.deps.model.globalSettings);
 	}
 
 	/**
-	 * Renders the full settings panel. Clears containerEl, then renders:
-	 *   1. headerContainer — HeaderSection fills this (manifest-driven; once per display()).
-	 *   2. subtabRow — 3 buttons; active button gets mod-cta class.
-	 *   3. bodyContainer — active subtab renders into this; swapped on button click.
-	 *
-	 * @param initialSubtab — which subtab to activate on open; defaults to 'general'.
+	 * Unknown keys are logged and ignored rather than thrown: this runs inside
+	 * Obsidian's control handler, where a throw would surface as an unhandled
+	 * rejection. Save failures are reported with a notice; the promise never rejects.
 	 */
-	display(initialSubtab: SubtabKey = "general"): void {
-		const { containerEl } = this;
-		emptyEl(containerEl);
-
-		// 1. Header — rendered once; never re-rendered on subtab swap.
-		// The orchestrator creates headerContainer and passes it explicitly so that
-		// HeaderSection renders into the correct DOM node regardless of how deps are
-		// constructed. main.ts (T3.11) constructs HeaderSection without a containerEl
-		// and relies on this render(containerEl) call to supply the target.
-		const headerContainer = createDiv(containerEl, { cls: "hakobi-settings-header" });
-		this.deps.headerSection.render(headerContainer);
-
-		// 2. Subtab row — Kado-style tab-bar with bottom-border accent on active.
-		// Active button carries BOTH `mod-cta` (kept for back-compat with existing
-		// tests / Obsidian visual conventions) and `is-active` (the CSS hook used
-		// by .hakobi-tab.is-active for the underline accent).
-		const subtabRow = createDiv(containerEl, { cls: "hakobi-tab-bar" });
-		const tabStrip = createDiv(subtabRow, { cls: "hakobi-tab-strip" });
-		const buttons = new Map<SubtabKey, HTMLButtonElement>();
-		let activeKey: SubtabKey = initialSubtab;
-
-		// 3. Body container — filled by the active subtab
-		const bodyContainer = createDiv(containerEl, { cls: "hakobi-settings-body" });
-
-		// Build buttons — we define onSwap first so the click handler can reference it
-		const onSwap = (newKey: SubtabKey): void => {
-			if (newKey === activeKey) return;
-
-			const prev = buttons.get(activeKey);
-			const next = buttons.get(newKey);
-			prev?.classList.remove("mod-cta", "is-active");
-			next?.classList.add("mod-cta", "is-active");
-
-			activeKey = newKey;
-
-			emptyEl(bodyContainer);
-			this._renderActiveSubtab(activeKey, bodyContainer);
-		};
-
-		const stripEl = tabStrip as unknown as {
-			createEl(tag: string, opts?: { cls?: string; text?: string }): HTMLElement;
-		};
-
-		for (const meta of SUBTABS) {
-			const isActive = meta.key === initialSubtab;
-			const cls = isActive ? "hakobi-tab mod-cta is-active" : "hakobi-tab";
-			const btn = stripEl.createEl("button", {
-				text: meta.label,
-				cls,
-			}) as HTMLButtonElement;
-			this.hostPlugin.registerDomEvent(btn, "click", () => onSwap(meta.key));
-			buttons.set(meta.key, btn);
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		if (!isControlKey(key)) {
+			log.error(`[Hakobi] setControlValue: unknown control key '${key}'`);
+			return;
 		}
-
-		// 4. Initial body render
-		this._renderActiveSubtab(initialSubtab, bodyContainer);
-	}
-
-	// ---------------------------------------------------------------------------
-	// Private: dispatch render to the correct subtab
-	// ---------------------------------------------------------------------------
-
-	private _renderActiveSubtab(key: SubtabKey, bodyContainer: HTMLElement): void {
-		switch (key) {
-			case "general":
-				this.deps.generalSubtab.render(bodyContainer);
-				break;
-			case "import":
-				this.deps.importSubtab.render(bodyContainer);
-				break;
-			case "export":
-				this.deps.exportSubtab.render(bodyContainer);
-				break;
+		const { model, ctx } = this.deps;
+		const entry: AnyControlKey = CONTROL_KEYS[key];
+		try {
+			// Build from the LIVE settings: a previous save may still be awaiting
+			// its persist, and the snapshot would drop that change (lost update).
+			model.syncGlobalSettings();
+			// `as never` is safe: each definition binds its key to a control of the
+			// matching kind, so the host hands back the value type fromDisplay expects.
+			await ctx.saveGlobalSettings(entry.fromDisplay(model.globalSettings, value as never));
+		} catch (err) {
+			log.error("Couldn't save settings", err);
+			const reason = err instanceof Error ? err.message : String(err);
+			ctx.notices.transient(`Couldn't save settings: ${reason}`);
+		} finally {
+			// No refresh()/update(): a control change alters no structure, and a
+			// re-render would steal focus from the field being edited (SDD).
+			model.syncGlobalSettings();
 		}
 	}
 }

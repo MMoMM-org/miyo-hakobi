@@ -43,7 +43,7 @@ If you want voice memos, capture-app exports, or Hazel-bait folders to land in y
 | Document | Audience | Content |
 |----------|----------|---------|
 | [Installation](docs/installation.md) | Everyone | Community Plugins, BRAT, manual install |
-| [Configuration Guide](docs/configuration.md) | Vault owners | Settings UI walkthrough — General, Import, Export subtabs |
+| [Configuration Guide](docs/configuration.md) | Vault owners | Settings walkthrough — main page, Import / Export rules, rule editor |
 | [Example Configurations](docs/example-configs.md) | Vault owners | Common rule recipes — voice memos, daily journal, tag bundles |
 | [How It Works](docs/how-it-works.md) | Vault owners + contributors | Architecture, scheduler, audit log, lifecycle |
 | [Commands](docs/commands.md) | Vault owners | The six command-palette entries and what they do |
@@ -54,35 +54,41 @@ If you want voice memos, capture-app exports, or Hazel-bait folders to land in y
 | [Development Guide](docs/development.md) | Contributors | Build, test, lint, branching, architecture rules |
 | [Privacy Policy](PRIVACY.md) | Everyone | Network surfaces, local storage, audit-log allowlist, supply chain |
 
+## Requirements
+
+- Obsidian 1.13.1 or newer (declarative settings)
+- Desktop only (macOS, Windows, Linux)
+
 ## Quick Start
 
 1. [Install the plugin](docs/installation.md)
 2. Open **Settings → MiYo Hakobi**
-3. The **General** subtab is selected by default — defaults are sensible; leave them be on first run
-4. Switch to **Import** or **Export** and click **+ Add rule**
-5. Pick source + destination, set `everyMinutes`, choose `copy` / `move` and `skip` / `suffix`, save
-6. The status-bar 運 lights up when the first tick fires (within `everyMinutes`, plus a 3-second initial-run grace at plugin start)
+3. The general options at the top of the page have sensible defaults; leave them be on first run
+4. Under **Rules**, open **Import rules** or **Export rules** and select **Add import rule** / **Add export rule**
+5. In the form, pick source + destination, set **Run every (minutes)**, choose **Action** (Copy / Move) and **On collision** (Skip / Add suffix), then **Save**
+6. The new rule's **Enabled on this device** toggle is on. On your other synced devices it starts off until you enable it there
+7. The status-bar 運 lights up when the first tick fires (within `everyMinutes`, plus a 3-second initial-run grace at plugin start)
 
 For ready-made recipes — voice memos, journal export, tag-bundle publish — see [Example Configurations](docs/example-configs.md).
 
 ## Screenshots
 
-**General subtab** — header section (plugin identity + hanko) plus global settings (per-file IO timeout, audit retention / size, stability check window) and the audit-log inspect / purge buttons.
+**Main page** — brand header (plugin identity + hanko) plus the global options (per-file IO timeout, audit retention / size, stability-check window), the **Rules** entries, the **Audit log** buttons (show / purge) and the **Developer** debug-logging toggle.
 
 <p align="center">
-  <img src="assets/hakobi_general_settings.png" alt="Hakobi General settings tab" width="720" />
+  <img src="assets/hakobi_general_settings.png" alt="Hakobi settings main page" width="720" />
 </p>
 
-**Import subtab** — list of import rules. Each row shows the per-device toggle, name + summary, badges (`every Nm · copy/move · skip/suffix · mirror/flatten`), and an overflow `⋯` menu (Edit / Run now / Run dry-run / Delete).
+**Import rules page** — list of import rules. Each row shows the name, a summary and badges (`every Nm · copy/move · skip/suffix · mirror/flatten`), the per-device toggle, and Edit / Run now / Run dry-run buttons. Delete uses the list's delete control and asks for confirmation.
 
 <p align="center">
-  <img src="assets/hakobi_import_with_existing_rule.png" alt="Hakobi Import subtab" width="720" />
+  <img src="assets/hakobi_import_with_existing_rule.png" alt="Hakobi Import rules page" width="720" />
 </p>
 
-**Export subtab** — same shape as Import. Source-type can be `folder` (recursive vault subtree), `tag` (one or more tags with `any`/`all` match), or `note` (single vault note).
+**Export rules page** — same shape as Import. Source-type can be `folder` (recursive vault subtree), `tag` (one or more tags with `any`/`all` match), or `note` (single vault note).
 
 <p align="center">
-  <img src="assets/hakobi_export_rules_with_rules.png" alt="Hakobi Export subtab" width="720" />
+  <img src="assets/hakobi_export_rules_with_rules.png" alt="Hakobi Export rules page" width="720" />
 </p>
 
 ## Roadmap

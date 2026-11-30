@@ -13,11 +13,11 @@ import { assertRemovable, cleanupDirs, createTempSession, jsStringLiteral, PLUGI
 
 describe("sessionFiles", () => {
 	it("enables only Hakobi and writes an empty app.json", () => {
-		const files = sessionFiles("/t", { empty: true });
+		const files = sessionFiles("/t", "empty");
 		expect(files).toEqual({ "Hakobi/.obsidian/community-plugins.json": '["miyo-hakobi"]', "Hakobi/.obsidian/app.json": "{}" });
 	});
 	it("seeds the dev-vault fixtures (same module as vault:seed) with rules pointing into the temp root", () => {
-		const files = sessionFiles("/t", { empty: false });
+		const files = sessionFiles("/t", "dev-vault");
 		expect(files).toMatchObject(devVaultFiles("/t"));
 		const data = JSON.parse(files[PLUGIN_DATA] ?? "{}") as { rules: { sourcePath?: string; destinationPath?: string }[] };
 		const paths = data.rules.map((r) => r.sourcePath ?? r.destinationPath ?? "");
@@ -64,7 +64,7 @@ describe("createTempSession", () => {
 	afterEach(() => rmSync(tmpRoot, { recursive: true, force: true }));
 
 	it("writes vault, plugin build, sample dirs and an isolated profile", async () => {
-		const session = await createTempSession({ pluginDir, empty: false, tmpRoot });
+		const session = await createTempSession({ pluginDir, contents: "dev-vault", tmpRoot });
 		expect(session.vault).toBe(path.join(session.root, "Hakobi"));
 		expect(readFileSync(path.join(session.vault, ".obsidian/plugins/miyo-hakobi/main.js"), "utf8")).toBe("/* main.js */");
 		expect(existsSync(path.join(session.root, "Hakobi-sources/import/Snippet.md"))).toBe(true);
@@ -78,7 +78,7 @@ describe("createTempSession", () => {
 	});
 
 	it("writes no fixtures with --empty", async () => {
-		const session = await createTempSession({ pluginDir, empty: true, tmpRoot });
+		const session = await createTempSession({ pluginDir, contents: "empty", tmpRoot });
 		expect(readdirSync(session.root).sort()).toEqual(["Hakobi", "profile"]);
 		expect(readdirSync(session.vault)).toEqual([".obsidian"]);
 		expect(readdirSync(path.join(session.vault, ".obsidian/plugins/miyo-hakobi")).sort()).toEqual(["main.js", "manifest.json", "styles.css"]);
@@ -86,7 +86,7 @@ describe("createTempSession", () => {
 
 	it("leaves nothing behind when the build is missing", async () => {
 		rmSync(path.join(pluginDir, "main.js"));
-		await expect(createTempSession({ pluginDir, empty: false, tmpRoot })).rejects.toThrow(/npm run build/);
+		await expect(createTempSession({ pluginDir, contents: "dev-vault", tmpRoot })).rejects.toThrow(/npm run build/);
 		expect(readdirSync(tmpRoot)).toEqual(["build"]);
 	});
 });
@@ -203,7 +203,7 @@ describe("deletion guard", () => {
 		const pluginDir = mkdtempSync(path.join(tmpdir(), "hakobi-guard-build-"));
 		try {
 			for (const n of ["main.js", "manifest.json"]) writeFileSync(path.join(pluginDir, n), "x");
-			const real = await createTempSession({ pluginDir, empty: true });
+			const real = await createTempSession({ pluginDir, contents: "empty" });
 			try {
 				expect(removableDirs(real, false)).toEqual([real.root]);
 			} finally {

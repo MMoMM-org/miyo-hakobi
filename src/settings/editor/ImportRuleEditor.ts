@@ -1,7 +1,7 @@
-// Inline editor for ImportRule (T3.6).
+// Editor form for ImportRule (T3.6), hosted by RuleEditorModal.
 //
-// WHY this file exists: per ADR-10 the editor renders into the SAME subtab
-// body element rather than a Modal, keeping the UX lightweight for v0.1.
+// WHY this file exists: per ADR-10 the editor renders its form into the
+// RuleEditorModal content element (declarative settings have no inline editing).
 //
 // The `chooseFsFolder` seam exists so tests don't need to mock Electron; in
 // production the caller wires `dialog.showOpenDialog` behind this slot.
@@ -11,7 +11,7 @@
 // Scope violations (vault-loop, forbidden-path, traversal) are shown in a
 // dedicated error block so the user understands why Save is blocked.
 //
-// Refs: PRD/F1, SDD/UI Visualization Guide (Import subtab), ADR-5, ADR-7,
+// Refs: PRD/F1, SDD/UI Visualization Guide (Import rules), ADR-5, ADR-7,
 //       ADR-10.
 
 import { Setting } from "obsidian";
@@ -29,7 +29,11 @@ export interface ImportRuleEditorDeps {
 	ruleStore: {
 		add(rule: Rule): Promise<Rule[]>;
 		update(id: RuleId, partial: Partial<ImportRule>): Promise<Rule[]>;
+		/** Used to detect a rule deleted elsewhere (e.g. another device) mid-edit. */
+		getById(id: RuleId): Rule | undefined;
 	};
+	/** Notice sink for the missing-rule guard. */
+	notices: { transient(message: string): void };
 	deviceStore: {
 		setEnabled(ruleId: RuleId, enabled: boolean): Promise<void>;
 		markCreatedHere(ruleId: RuleId): Promise<void>;
@@ -443,7 +447,12 @@ export class ImportRuleEditor {
 			await this.deps.deviceStore.markCreatedHere(id);
 			onDone(rule);
 		} else {
-			// Edit flow
+			// Edit flow — guard against a rule deleted while the editor was open.
+			if (this.deps.ruleStore.getById(existingRule.id) === undefined) {
+				this.deps.notices.transient("This rule no longer exists");
+				onDone(undefined);
+				return;
+			}
 			const partial: Partial<ImportRule> = {
 				name: state.name,
 				everyMinutes: isNaN(minutes) ? existingRule.everyMinutes : minutes,

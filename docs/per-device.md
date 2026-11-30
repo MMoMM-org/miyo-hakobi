@@ -30,7 +30,7 @@ Hakobi takes the **safer default**: a freshly-synced rule arrives with `enabledO
 
 ### Scenario 1: Newly synced rule, scheduler doesn't run
 
-You created a rule on Device A. You opened Obsidian on Device B. The rule is visible in Settings → Hakobi → Import (or Export) — but **the per-device toggle is off**, the timer is not running, and the status bar stays idle.
+You created a rule on Device A. You opened Obsidian on Device B. The rule is visible in Settings → MiYo Hakobi → Import rules (or Export rules) — but **the per-device toggle is off**, the timer is not running, and the status bar stays idle.
 
 → **Fix:** flip the toggle on Device B. The timer starts immediately.
 
@@ -44,7 +44,7 @@ You forgot to disable the rule on one device. Both are firing the same export to
 
 ### Scenario 4: A rule "doesn't run" — no obvious reason
 
-Almost always: the toggle is off. Open Settings → Hakobi → the rule's subtab → look at the leftmost column of the rule row. The toggle is visually subdued when off.
+Almost always: the toggle is off. Open Settings → MiYo Hakobi → Import rules (or Export rules) → find the rule's **Enabled on this device** toggle. The entry on the main page reads `N rules, K off` when some rules are off on this device.
 
 ## Storage details
 

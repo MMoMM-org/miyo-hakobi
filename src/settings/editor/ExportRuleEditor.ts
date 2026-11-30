@@ -1,8 +1,8 @@
-// ExportRuleEditor — inline settings editor for ExportRule variants.
+// ExportRuleEditor — settings editor form for ExportRule variants.
 //
-// WHY this file exists: renders the inline form for creating and editing
+// WHY this file exists: renders the form for creating and editing
 // ExportFolderRule, ExportTagRule, and ExportNoteRule entries inside the
-// ExportSubtab. The source-type radio (folder | tag | note) swaps out the
+// RuleEditorModal. The source-type radio (folder | tag | note) swaps out the
 // picker subsection, but never destroys the rest of the form — so the user's
 // destination path, everyMinutes, action, onCollision, dryRun values are
 // preserved when toggling source type. flattenOnTarget is visible for folder
@@ -31,7 +31,11 @@ export interface ExportRuleEditorDeps {
 	ruleStore: {
 		add(rule: Rule): Promise<Rule[]>;
 		update(id: RuleId, partial: Partial<ExportRule>): Promise<Rule[]>;
+		/** Used to detect a rule deleted elsewhere (e.g. another device) mid-edit. */
+		getById(id: RuleId): Rule | undefined;
 	};
+	/** Notice sink for the missing-rule guard. */
+	notices: { transient(message: string): void };
 	deviceStore: {
 		setEnabled(ruleId: RuleId, enabled: boolean): Promise<void>;
 		markCreatedHere(ruleId: RuleId): Promise<void>;
@@ -143,12 +147,17 @@ export class ExportRuleEditor {
 
 		let saveBtn: HTMLButtonElement | null = null;
 
+		// Error block shared in format and data-role with ImportRuleEditor.
+		const errorDiv = containerEl.ownerDocument.createElement("div");
+		errorDiv.setAttribute("data-role", "scope-error");
+		errorDiv.classList.add("hakobi-editor-error");
+
 		// -----------------------------------------------------------------------
 		// Helper: build the candidate rule object and validate it. Returns the
 		// validated Rule on success or null on validation failure.
 		// -----------------------------------------------------------------------
 
-		const buildCandidate = (): Rule | null => {
+		const evaluate = (): { rule: Rule | null; error: string } => {
 			const id = existing?.id ?? (this.deps.newRuleId ?? newRuleId)();
 
 			const base = {
@@ -194,13 +203,26 @@ export class ExportRuleEditor {
 			}
 
 			const result = validateRule(candidate);
-			if (!result.ok) return null;
+			if (!result.ok) {
+				const first = result.errors[0];
+				return {
+					rule: null,
+					error: first ? `${first.path}: ${first.message}` : "Rule is invalid",
+				};
+			}
 
 			const scopeResult = validateRuleAtSave(result.value, this.deps.vaultRoot, this.deps.pluginDir);
-			if (!scopeResult.ok) return null;
+			if (!scopeResult.ok) {
+				return {
+					rule: null,
+					error: scopeResult.errors.detail ?? scopeResult.errors.reason,
+				};
+			}
 
-			return result.value;
+			return { rule: result.value, error: "" };
 		};
+
+		const buildCandidate = (): Rule | null => evaluate().rule;
 
 		// -----------------------------------------------------------------------
 		// Helper: update Save button disabled state.
@@ -208,7 +230,9 @@ export class ExportRuleEditor {
 
 		const refreshSave = (): void => {
 			if (saveBtn === null) return;
-			saveBtn.disabled = buildCandidate() === null;
+			const { rule, error } = evaluate();
+			errorDiv.textContent = error;
+			saveBtn.disabled = rule === null;
 		};
 
 		// -----------------------------------------------------------------------
@@ -448,7 +472,8 @@ export class ExportRuleEditor {
 				});
 			});
 
-		// 10. Save + Cancel buttons
+		// 10. Error block, then Save + Cancel buttons
+		containerEl.appendChild(errorDiv);
 		const buttonSetting = new Setting(containerEl);
 
 		buttonSetting.addButton((btn) => {
@@ -462,6 +487,12 @@ export class ExportRuleEditor {
 					if (rule === null) return;
 
 					if (existing !== undefined) {
+						// Guard against a rule deleted while the editor was open.
+						if (this.deps.ruleStore.getById(existing.id) === undefined) {
+							this.deps.notices.transient("This rule no longer exists");
+							onDone(undefined);
+							return;
+						}
 						// Edit mode: merge the validated rule onto the existing id.
 						// buildCandidate always returns an ExportRule in this editor.
 						const updatedRule: ExportRule = { ...(rule as ExportRule), id: existing.id };
