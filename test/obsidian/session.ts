@@ -11,6 +11,7 @@ import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { devVaultFiles, VAULT } from "../devvault/devVaultFiles";
+import { docsVaultFiles } from "./docsData";
 
 export const PLUGIN_ID = "miyo-hakobi";
 
@@ -35,15 +36,22 @@ export const OPTIONAL_PLUGIN_FILES = ["styles.css"] as const;
 export const PLUGIN_TARGET = `${VAULT}/.obsidian/plugins/${PLUGIN_ID}`;
 
 /**
- * Every file of the temp root but the plugin build, keyed by root-relative
- * path: the vault config (Hakobi enabled, empty app.json) and, unless
- * `empty`, the dev-vault fixtures with sample rules pointing into `root`.
+ * What the temp vault holds besides its config: nothing (`live:open --empty`),
+ * the dev-vault fixtures with sample rules pointing into the temp root
+ * (`live:open`), or the documentation vault (`docs:screenshots`).
  */
-export function sessionFiles(root: string, { empty }: { empty: boolean }): Record<string, string> {
+export type SessionContents = "empty" | "dev-vault" | "docs";
+
+/**
+ * Every file of the temp root but the plugin build, keyed by root-relative
+ * path: the vault config (Hakobi enabled, empty app.json) plus `contents`.
+ */
+export function sessionFiles(root: string, contents: SessionContents): Record<string, string> {
+	const extra = contents === "dev-vault" ? devVaultFiles(root) : contents === "docs" ? docsVaultFiles() : {};
 	return {
 		[`${VAULT}/.obsidian/community-plugins.json`]: JSON.stringify([PLUGIN_ID]),
 		[`${VAULT}/.obsidian/app.json`]: "{}",
-		...(empty ? {} : devVaultFiles(root)),
+		...extra,
 	};
 }
 
@@ -87,12 +95,12 @@ export interface TempSession {
 }
 
 /** Writes the temp root; on failure nothing is left behind. */
-export async function createTempSession(options: { pluginDir: string; empty: boolean; tmpRoot?: string }): Promise<TempSession> {
+export async function createTempSession(options: { pluginDir: string; contents: SessionContents; tmpRoot?: string }): Promise<TempSession> {
 	const root = await realpath(await mkdtemp(path.join(options.tmpRoot ?? tmpdir(), ROOT_PREFIX)));
 	const at = (rel: string): string => path.join(root, ...rel.split("/"));
 	try {
 		const copies = pluginCopies(options.pluginDir, root, existsSync);
-		for (const [rel, content] of Object.entries(sessionFiles(root, { empty: options.empty }))) {
+		for (const [rel, content] of Object.entries(sessionFiles(root, options.contents))) {
 			await mkdir(path.dirname(at(rel)), { recursive: true });
 			await writeFile(at(rel), content, "utf8");
 		}

@@ -37,4 +37,7 @@
 - See `docs/live-testing.md` for vault-backed test setup and `npm run live:open`.
 - `live:open` (throw-away real Obsidian, macOS host only) lives in `test/obsidian/`;
   only its pure parts are unit-tested.
+- `docs:screenshots` (same launcher, `test/obsidian/launch.ts`) retakes the
+  docs' settings pictures in `assets/`; registry and snippets in
+  `test/obsidian/docShots.ts`, docs vault in `test/obsidian/docsData.ts`.
 - Live tests live under `test/live/` and run via `npm run test:live`.
