@@ -1,3 +1,9 @@
+## [0.4.1](https://github.com/MMoMM-org/miyo-hakobi/compare/0.4.0...0.4.1) (2026-11-30)
+
+### Bug Fixes
+
+* **settings:** separators in the export rule editor ([#37](https://github.com/MMoMM-org/miyo-hakobi/issues/37)) ([#39](https://github.com/MMoMM-org/miyo-hakobi/issues/39)) ([9e4e0df](https://github.com/MMoMM-org/miyo-hakobi/commit/9e4e0df771b085591c7a98e40fd56114b6644228))
+
 ## [0.4.0](https://github.com/MMoMM-org/miyo-hakobi/compare/0.3.0...0.4.0) (2026-11-30)
 
 ### Features
