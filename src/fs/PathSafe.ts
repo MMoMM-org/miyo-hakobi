@@ -69,14 +69,17 @@ export class PathSafeException extends Error {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
+/** The part of Node's `process` that defaultEnv reads. Declared in module
+ *  scope so lint environments without `@types/node` do not see `process` as
+ *  `any` (#25); it shadows the global type only inside this file. */
+declare const process: { env?: Record<string, string | undefined> } | undefined;
+
 /** Read the host process's environment. Tests inject a fake. */
 function defaultEnv(name: string): string | undefined {
   // `process` is available in Electron renderers (Obsidian) and in Node tests.
   // We guard for the rare case where it might be absent (e.g. browser-only).
-  if (typeof process !== "undefined" && process.env) {
-    return process.env[name];
-  }
-  return undefined;
+  if (typeof process === "undefined") return undefined;
+  return process?.env?.[name];
 }
 
 function byteLength(s: string): number {
