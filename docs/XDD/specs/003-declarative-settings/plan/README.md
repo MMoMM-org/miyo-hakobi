@@ -156,7 +156,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 1: Foundations](phase-1.md)
 - [x] [Phase 2: Settings model and definition builders](phase-2.md)
 - [x] [Phase 3: Tab, wiring and removal of the subtabs](phase-3.md)
-- [ ] [Phase 4: Documentation, spec amendments and final validation](phase-4.md)
+- [x] [Phase 4: Documentation, spec amendments and final validation](phase-4.md)
 
 ---
 

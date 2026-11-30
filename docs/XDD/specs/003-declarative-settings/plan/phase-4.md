@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Documentation, spec amendments and final validation"
-status: pending
+status: completed
 version: "1.0"
 phase: 4
 ---
@@ -31,7 +31,7 @@ phase: 4
 
 This phase brings the specs, memory and user docs in line with the shipped layout and closes the handoff loop.
 
-- [ ] **T4.1 Amend spec 001 and the decisions memory** `[activity: documentation]` `[parallel: true]`
+- [x] **T4.1 Amend spec 001 and the decisions memory** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `docs/XDD/specs/001-v0-1/solution.md` (ADR-10 L1133-1136, UX L971-976, UI guide L991+, file trees L396-401 and L453-458), `docs/ai/memory/decisions.md` L3-16.
   2. Test:
@@ -44,7 +44,7 @@ This phase brings the specs, memory and user docs in line with the shipped layou
   4. Validate: docs lint, if any; the links resolve.
   5. Success: the specs and memory describe the current architecture. `[ref: SDD/ADR-10]`
 
-- [ ] **T4.2 User documentation refresh** `[activity: documentation]` `[parallel: true]`
+- [x] **T4.2 User documentation refresh** `[activity: documentation]` `[parallel: true]`
 
   1. Prime:
      - `docs/configuration.md` (whole file), `README.md` L46, L60-61, L70-85.
@@ -66,9 +66,11 @@ This phase brings the specs, memory and user docs in line with the shipped layou
      - The docs follow the new layout. `[ref: PRD/Should Have Features]`
      - Issue #28 is addressed once the captures land.
 
-- [ ] **T4.3 Final validation and release readiness** `[activity: validate]`
+- [x] **T4.3 Final validation and release readiness** `[activity: validate]`
 
   - Run `npm run build && npm test && npm run lint`: 0 errors, 0 warnings. Confirm coverage of `src/settings/**` is ≥ 90%.
   - Walk the PRD acceptance criteria F1-F9 against the tests, and the SDD acceptance criteria against the code. Record any deviation in the plan README (Deviation Protocol).
   - Check that `manifest.json` `minAppVersion` is 1.13.1 and the PR title is `feat(settings): …` (semantic-release cuts 0.4.0).
   - Prepare the handoff close: after merge, `inbox-set-status.sh _inbox/from-kokoro/2026-11-27_kokoro-to-hakobi_declarative-settings-adr-032.md done "spec 003, PR #<n>"`. Update `docs/ai/memory/context.md`.
+
+**T4.3 result (2026-11-30):** build, 1118 tests and lint clean (0 errors, 0 warnings); `src/settings/**` line coverage 98.7% (`definitions/context.ts` is type-only); `minAppVersion` 1.13.1. PRD F1-F9 are covered by `test/settings/settings.e2e.test.ts` and the unit suites (T3.4). Screenshots for #28 still need captures by the maintainer.
