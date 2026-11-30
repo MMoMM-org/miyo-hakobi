@@ -101,11 +101,12 @@ describe("cleanup", () => {
 
 	function fakeProcess() {
 		const listeners = new Map<string, (...args: unknown[]) => void>();
-		const proc: ProcessLike & { kill: ReturnType<typeof vi.fn> } = {
+		const kill = vi.fn<ProcessLike["kill"]>();
+		const proc: ProcessLike & { kill: typeof kill } = {
 			pid: 7,
 			on: (event, listener) => listeners.set(event, listener),
 			off: (event) => listeners.delete(event),
-			kill: vi.fn(),
+			kill,
 		};
 		return { proc, listeners };
 	}
