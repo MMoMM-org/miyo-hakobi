@@ -753,4 +753,42 @@ describe("ExportRuleEditor", () => {
 		expect(deps.ruleStore.update).toHaveBeenCalledTimes(1);
 		expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: FOLDER_RULE.id }));
 	});
+	// #37: Obsidian draws the separator only between adjacent .setting-item
+	// siblings, so every row must be a direct child of the container in order.
+	describe("row layout (#37)", () => {
+		const SHARED_TAIL = ["Destination path", "Run every (minutes)", "Action", "On collision"];
+		const expected: Record<"folder" | "tag" | "note", string[]> = {
+			folder: ["Name", "Source type", "Source vault folder", ...SHARED_TAIL, "Flatten on target", "Dry run"],
+			tag: ["Name", "Source type", "Tags", "Tag match", ...SHARED_TAIL, "Flatten on target", "Dry run"],
+			note: ["Name", "Source type", "Source note path", ...SHARED_TAIL, "Dry run"],
+		};
+
+		function directRowNames(el: HTMLElement): string[] {
+			return Array.from(el.children)
+				.filter((c) => c.classList.contains("setting-item") && c.hasAttribute("data-setting-name"))
+				.map((c) => c.getAttribute("data-setting-name") ?? "");
+		}
+
+		it("renders every named row as a direct container child for the default folder type", () => {
+			new ExportRuleEditor(deps).renderForCreate(container, vi.fn());
+			expect(directRowNames(container)).toEqual(expected.folder);
+		});
+
+		it("keeps rows as direct children in order across source-type switches", () => {
+			new ExportRuleEditor(deps).renderForCreate(container, vi.fn());
+			const select = findSelectWithOption(container, "folder")!;
+			for (const type of ["tag", "note", "folder", "note", "tag"] as const) {
+				fireChange(select, type);
+				expect(directRowNames(container), `after switching to ${type}`).toEqual(expected[type]);
+			}
+		});
+
+		it("renders edit forms of each variant as direct children", () => {
+			for (const [rule, type] of [[FOLDER_RULE, "folder"], [TAG_RULE, "tag"], [NOTE_RULE, "note"]] as const) {
+				const c = makeContainer();
+				new ExportRuleEditor(deps).renderForEdit(c, rule, vi.fn());
+				expect(directRowNames(c), type).toEqual(expected[type]);
+			}
+		});
+	});
 });

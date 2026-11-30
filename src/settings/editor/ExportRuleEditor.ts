@@ -8,6 +8,10 @@
 // preserved when toggling source type. flattenOnTarget is visible for folder
 // and tag types; it is hidden (but forced to false) for note type.
 //
+// Swappable rows are rendered as direct children of the container (placed
+// before an invisible comment anchor), never inside wrapper divs: Obsidian
+// draws the row separator only between adjacent .setting-item siblings (#37).
+//
 // Refs: PRD/F2, SDD/ADR-10, T3.7
 
 import { Setting } from "obsidian";
@@ -62,16 +66,28 @@ export interface ExportRuleEditorDeps {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/** Clear an Obsidian-augmented element, using the empty() helper when available.
- * empty() is a prototype method that reads `this`, so it must be invoked as a
- * method on the element — bare calls strip `this` and crash at runtime. */
-function emptyEl(el: HTMLElement): void {
-	const augmented = el as unknown as { empty?: () => void };
-	if (typeof augmented.empty === "function") {
-		augmented.empty();
-	} else {
-		while (el.firstChild) el.removeChild(el.firstChild);
-	}
+/**
+ * A slot in the container whose rows can be replaced in place. Rows are kept
+ * as direct container children (inserted before a comment anchor) so the
+ * sibling-based separator rule keeps working.
+ */
+interface RowSlot {
+	/** Remove the current rows and render new ones via build() at the slot. */
+	fill(build: (containerEl: HTMLElement) => Setting[]): void;
+}
+
+function createRowSlot(containerEl: HTMLElement): RowSlot {
+	const anchor = containerEl.ownerDocument.createComment("hakobi-row-slot");
+	containerEl.appendChild(anchor);
+	let rows: HTMLElement[] = [];
+	return {
+		fill(build) {
+			for (const row of rows) row.remove();
+			// Setting appends to the container; move each new row up to the anchor.
+			rows = build(containerEl).map((setting) => setting.settingEl);
+			for (const row of rows) containerEl.insertBefore(row, anchor);
+		},
+	};
 }
 
 // ---------------------------------------------------------------------------
@@ -236,17 +252,15 @@ export class ExportRuleEditor {
 		};
 
 		// -----------------------------------------------------------------------
-		// Helper: render the picker subsection into a wrapper element.
-		// The wrapper lives between the source-type row and the destination row
-		// so switching source-type only replaces this section.
+		// Helper: build the picker rows for the current source type. They sit
+		// between the source-type row and the destination row, so switching
+		// source-type only replaces these rows.
 		// -----------------------------------------------------------------------
 
-		const renderPickerSection = (pickerWrapper: HTMLElement): void => {
-			emptyEl(pickerWrapper);
-
+		const buildPickerRows = (parentEl: HTMLElement): Setting[] => {
 			if (sourceType === "folder") {
 				let srcVaultInputEl: HTMLInputElement | undefined;
-				new Setting(pickerWrapper)
+				const folderSetting = new Setting(parentEl)
 					.setName("Source vault folder")
 					.setDesc("Vault-relative path to export (e.g. Notes/projects).")
 					.addText((text) => {
@@ -274,8 +288,11 @@ export class ExportRuleEditor {
 							refreshSave();
 						});
 					});
-			} else if (sourceType === "tag") {
-				new Setting(pickerWrapper)
+				return [folderSetting];
+			}
+
+			if (sourceType === "tag") {
+				const tagsSetting = new Setting(parentEl)
 					.setName("Tags")
 					.setDesc("Comma-separated tags to export (each must start with #).")
 					.addText((text) => {
@@ -288,7 +305,7 @@ export class ExportRuleEditor {
 							});
 					});
 
-				new Setting(pickerWrapper)
+				const tagMatchSetting = new Setting(parentEl)
 					.setName("Tag match")
 					.setDesc("Export notes matching any of the tags, or all of them.")
 					.addDropdown((dd) => {
@@ -300,36 +317,36 @@ export class ExportRuleEditor {
 								refreshSave();
 							});
 					});
-			} else {
-				new Setting(pickerWrapper)
-					.setName("Source note path")
-					.setDesc("Vault-relative path to the note to export (e.g. Daily/2026-05-01.md).")
-					.addText((text) => {
-						text
-							.setPlaceholder("daily/2026-05-01.md")
-							.setValue(sourceVaultNotePath)
-							.onChange((v) => {
-								sourceVaultNotePath = v;
-								refreshSave();
-							});
-						if (this.deps.notePathSuggester) {
-							this.deps.notePathSuggester(text.inputEl, sourceVaultNotePath);
-						}
-					});
+				return [tagsSetting, tagMatchSetting];
 			}
+
+			const noteSetting = new Setting(parentEl)
+				.setName("Source note path")
+				.setDesc("Vault-relative path to the note to export (e.g. Daily/2026-05-01.md).")
+				.addText((text) => {
+					text
+						.setPlaceholder("daily/2026-05-01.md")
+						.setValue(sourceVaultNotePath)
+						.onChange((v) => {
+							sourceVaultNotePath = v;
+							refreshSave();
+						});
+					if (this.deps.notePathSuggester) {
+						this.deps.notePathSuggester(text.inputEl, sourceVaultNotePath);
+					}
+				});
+			return [noteSetting];
 		};
 
 		// -----------------------------------------------------------------------
-		// Helper: render or re-render the flattenOnTarget row.
-		// Visible for folder and tag; removed for note.
+		// Helper: build the flattenOnTarget row.
+		// Visible for folder and tag; absent for note.
 		// -----------------------------------------------------------------------
 
-		const renderFlattenSection = (flattenWrapper: HTMLElement): void => {
-			emptyEl(flattenWrapper);
+		const buildFlattenRows = (parentEl: HTMLElement): Setting[] => {
+			if (sourceType === "note") return [];
 
-			if (sourceType === "note") return;
-
-			new Setting(flattenWrapper)
+			const flattenSetting = new Setting(parentEl)
 				.setName("Flatten on target")
 				.setDesc("Copy all files into a single destination folder (no subfolders).")
 				.addToggle((toggle) => {
@@ -340,6 +357,7 @@ export class ExportRuleEditor {
 							refreshSave();
 						});
 				});
+			return [flattenSetting];
 		};
 
 		// -----------------------------------------------------------------------
@@ -371,16 +389,15 @@ export class ExportRuleEditor {
 					.setValue(sourceType)
 					.onChange((v) => {
 						if (v === "folder" || v === "tag" || v === "note") sourceType = v;
-						renderPickerSection(pickerWrapper);
-						renderFlattenSection(flattenWrapper);
+						pickerSlot.fill(buildPickerRows);
+						flattenSlot.fill(buildFlattenRows);
 						refreshSave();
 					});
 			});
 
-		// 3. Picker subsection wrapper — content replaced on source-type change.
-		const pickerWrapper = containerEl.ownerDocument.createElement("div");
-		containerEl.appendChild(pickerWrapper);
-		renderPickerSection(pickerWrapper);
+		// 3. Picker rows — replaced in place on source-type change.
+		const pickerSlot = createRowSlot(containerEl);
+		pickerSlot.fill(buildPickerRows);
 
 		// 4. Destination path (FS absolute) + Browse button.
 		let destInputEl: HTMLInputElement | undefined;
@@ -456,10 +473,9 @@ export class ExportRuleEditor {
 					});
 			});
 
-		// 8. Flatten on target (conditionally shown) — wrapper approach.
-		const flattenWrapper = containerEl.ownerDocument.createElement("div");
-		containerEl.appendChild(flattenWrapper);
-		renderFlattenSection(flattenWrapper);
+		// 8. Flatten on target (conditionally shown) — replaced in place.
+		const flattenSlot = createRowSlot(containerEl);
+		flattenSlot.fill(buildFlattenRows);
 
 		// 9. Dry run
 		new Setting(containerEl)
