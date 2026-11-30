@@ -405,6 +405,23 @@ describe("ImportRunner", () => {
     expect(fakeVault.writeBinaryCount).toBe(0);
   });
 
+  it("every file skipped on collision → rule-ok with the copy operation, not rule-failed (#23)", async () => {
+    const fileMtime = NOW_MS - 5000;
+    fakeFs.addDir("/src", ["a.md", "b.md"]);
+    fakeFs.addFile("/src/a.md", "a", fileMtime);
+    fakeFs.addFile("/src/b.md", "b", fileMtime);
+    fakeVault.files.set("Inbox/a.md", new ArrayBuffer(0));
+    fakeVault.files.set("Inbox/b.md", new ArrayBuffer(0));
+
+    const runner = buildRunner({ fakeFs, fakeVault, auditLog });
+    const stats = await runner.run(makeRule({ onCollision: "skip" }));
+
+    expect(stats).toEqual({ copied: 0, skipped: 2, failed: 0, aborted: false });
+    const ruleEntry = auditLog.entries[auditLog.entries.length - 1];
+    expect(ruleEntry.decision).toBe("rule-ok");
+    expect(ruleEntry.operation).toBe("copy");
+  });
+
   // -------------------------------------------------------------------------
   // 6. onCollision: suffix — correctly-suffixed name
   // -------------------------------------------------------------------------
@@ -776,10 +793,10 @@ describe("ImportRunner", () => {
   });
 
   // -------------------------------------------------------------------------
-  // 18. rule-failed — zero ok entries
+  // 18. all files skipped (stability check) — still rule-ok (#23)
   // -------------------------------------------------------------------------
 
-  it("rule-failed: all files skipped via stability check → rule-failed summary", async () => {
+  it("all files skipped via stability check → rule-ok summary (#23)", async () => {
     const unstableMtime = NOW_MS - 500;
     fakeFs.addDir("/src", ["recent.md"]);
     fakeFs.addFile("/src/recent.md", "new", unstableMtime);
@@ -791,8 +808,8 @@ describe("ImportRunner", () => {
     // All-skipped run is a completed run, not an abort (spec 002 ADR-6)
     expect(stats).toEqual({ copied: 0, skipped: 1, failed: 0, aborted: false });
     const ruleEntry = auditLog.entries[auditLog.entries.length - 1];
-    // skipped-only entries → rule-failed (no ok)
-    expect(ruleEntry.decision).toBe("rule-failed");
+    // Skips are not failures; the file is picked up on a later tick.
+    expect(ruleEntry.decision).toBe("rule-ok");
   });
 
   // -------------------------------------------------------------------------

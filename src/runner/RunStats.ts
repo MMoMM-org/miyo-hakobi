@@ -55,3 +55,17 @@ export function tally(stats: RunStats, decision: Decision): void {
       return;
   }
 }
+
+/** Rule-level audit outcome from the per-file decisions of one run, shared by
+ *  both runners. Skipped files are not failures: a run that only skipped
+ *  (e.g. every file collided with `onCollision: skip`) is rule-ok (#23). */
+export function computeRuleDecision(decisions: readonly Decision[]): Decision {
+  if (decisions.length === 0) return "rule-ok";
+  const okCount = decisions.filter((d) => d === "ok").length;
+  const failCount = decisions.filter(
+    (d) => d === "error" || d === "rejected",
+  ).length;
+  if (failCount === 0) return "rule-ok";
+  if (okCount > 0) return "rule-partial";
+  return "rule-failed";
+}

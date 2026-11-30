@@ -35,7 +35,7 @@ import {
 import type { VaultIo } from "../vault/VaultIo";
 import { resolveCollisionName, writeVaultAtomic } from "./AtomicWriter";
 import { mapScopeViolationToErrorCode } from "./errorCodeMapping";
-import { type RunStats, EMPTY_STATS, tally } from "./RunStats";
+import { type RunStats, EMPTY_STATS, computeRuleDecision, tally } from "./RunStats";
 import type { AuditLog } from "../audit/AuditLog";
 import type { AuditEntry, ErrorCode } from "../audit/AuditEntry";
 
@@ -505,21 +505,7 @@ export class ImportRunner {
     // Step 4: rule-level summary
     // -----------------------------------------------------------------------
     const ruleOperation = rule.action === "move" ? "move" : "copy";
-    const hasOk = outcomes.includes("ok");
-    const hasNonOk = outcomes.some((o) => o !== "ok" && o !== "skipped");
-    const allEmpty = outcomes.length === 0;
-
-    let ruleDecision: AuditEntry["decision"];
-    if (allEmpty) {
-      ruleDecision = "rule-ok";
-    } else if (hasOk && !hasNonOk) {
-      ruleDecision = "rule-ok";
-    } else if (hasOk && hasNonOk) {
-      ruleDecision = "rule-partial";
-    } else {
-      // No ok entries — all were skipped/rejected/error
-      ruleDecision = "rule-failed";
-    }
+    const ruleDecision = computeRuleDecision(outcomes);
 
     if (ruleDecision === "rule-failed") {
       await auditLog.append({
