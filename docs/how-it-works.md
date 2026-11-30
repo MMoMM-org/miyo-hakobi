@@ -20,7 +20,7 @@ NodeFs → VaultIo → AuditLog + Rotation → RuleStore → DeviceStore
 | **runner** | Per-tick file-by-file execution; atomic writes; sanitization; stability check | `src/runner/ImportRunner.ts`, `src/runner/ExportRunner.ts`, `src/runner/AtomicWriter.ts` |
 | **domain** | Pure validation: scope checks, sanitization, rule shape | `src/domain/scope.ts`, `src/domain/sanitize.ts`, `src/domain/rule.ts` |
 | **ui** | Status bar, command registry, modals | `src/ui/StatusBar.ts`, `src/ui/CommandRegistry.ts` |
-| **settings** | Settings tab, header, three subtabs, rule editors | `src/settings/SettingsTab.ts`, `src/settings/HeaderSection.ts`, `src/settings/subtabs/*.ts` |
+| **settings** | Declarative settings tab, header, rule editor modal | `src/settings/SettingsTab.ts`, `src/settings/HeaderSection.ts`, `src/settings/definitions/*.ts`, `src/settings/editor/*.ts` |
 
 The **domain** layer is pure — no Obsidian, no Node `fs` — so the entire validation model is testable without either runtime.
 
@@ -124,7 +124,7 @@ The status-bar indicator (kanji 運) is a small UI piece driven by three events 
 | `setIdle(lastSummary?)` | → `idle` (neutral, tooltip shows last summary if present) |
 | `setFailed(summary)` | → `failed` (error color, sticky tooltip) |
 
-The `failed` state is **sticky**: a stale `setIdle` does not clear it. It clears only when (a) a new run starts (`setRunning` is observed before the next `setIdle`), or (b) you click the indicator. Clicking in `failed` clears the marker AND opens the General subtab — your acknowledgement.
+The `failed` state is **sticky**: a stale `setIdle` does not clear it. It clears only when (a) a new run starts (`setRunning` is observed before the next `setIdle`), or (b) you click the indicator. Clicking in `failed` clears the marker AND opens Hakobi settings — your acknowledgement.
 
 ## Storage layout
 

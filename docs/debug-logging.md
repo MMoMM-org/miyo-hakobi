@@ -6,11 +6,11 @@ For the audit log (the record of file activity), see [Audit Log](audit-log.md). 
 
 ## The switch
 
-Open **Settings → MiYo Hakobi → General**. Under the **Developer** heading, turn **Debug logging** on or off.
+Open **Settings → MiYo Hakobi**. In the **Developer** group, turn **Debug logging** on or off.
 
 - It is **off** by default, including on existing installs that never had the setting.
 - It takes effect immediately for the next run. No plugin reload is needed. A run already in progress may still finish writing its detail lines after you turn the switch off.
-- The value is saved in `data.json`. It survives restarts and is synced by Obsidian Sync like every other General setting, so changing it on one device changes it on your others.
+- The value is saved in `data.json`. It survives restarts and is synced by Obsidian Sync like every other Hakobi setting, so changing it on one device changes it on your others.
 
 ## Seeing the output: the "Verbose" level
 
@@ -99,7 +99,7 @@ Things to know:
 
 ## Turning it off again
 
-Switch **Debug logging** off in **Settings → MiYo Hakobi → General → Developer**. Per-run lines stop with the next run, and the console returns to the quiet default. You can also untick **Verbose** in the console to hide the debug level entirely.
+Switch **Debug logging** off in **Settings → MiYo Hakobi → Developer**. Per-run lines stop with the next run, and the console returns to the quiet default. You can also untick **Verbose** in the console to hide the debug level entirely.
 
 ## Privacy
 

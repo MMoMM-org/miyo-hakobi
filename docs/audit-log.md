@@ -88,8 +88,8 @@ Two retention rules apply at every rotation check:
 
 | Rule | Default | Configurable in |
 |------|---------|----------------|
-| Per-file size cap | 10 MB | General subtab → "Audit max size (MB)" |
-| Age limit | 90 days | General subtab → "Audit retention (days)" |
+| Per-file size cap | 10 MB | Settings main page → "Max log size (MB)" |
+| Age limit | 90 days | Settings main page → "Audit retention (days)" |
 
 When a check fires:
 
@@ -99,14 +99,14 @@ When a check fires:
 Rotation checks are **opportunistic**, not on a separate timer:
 
 - Once at plugin enable (after `globalSettings` is loaded).
-- After every General-subtab settings save (so a freshly-tightened retention takes effect immediately).
+- After every change to these settings (so a freshly-tightened retention takes effect immediately).
 - A best-effort attempt at every audit-log write (cheap; no file open if the in-memory size estimate is under cap).
 
 There is no daily rotation timer. Hakobi does not hold audit-log file handles open between writes.
 
 ## Inspection
 
-Click **Show audit log** in Settings → Hakobi → General. This calls Obsidian's `openWithDefaultApp` on the current month's file, which delegates to your OS. Whatever your OS has registered as the default for `.ndjson` opens — typically a text editor.
+Click **Show audit log** in Settings → MiYo Hakobi → **Audit log** group. This calls Obsidian's `openWithDefaultApp` on the current month's file, which delegates to your OS. Whatever your OS has registered as the default for `.ndjson` opens — typically a text editor.
 
 Most modern editors handle NDJSON well (BBEdit, VSCode, Sublime Text, IntelliJ). If nothing happens when you click the button, your OS has no default registered for the extension. On macOS / Windows, right-click the file once in Finder / Explorer, **Open With → Choose Application**, pick your editor, check "Always use." After that, the button works.
 
@@ -126,23 +126,22 @@ jq -s 'group_by(.ruleName) |
 
 ## Purging
 
-The **Purge audit log now** button (General subtab) deletes every NDJSON file under the audit directory after explicit confirmation in a modal dialog.
+The **Purge audit log now** button (**Audit log** group) deletes every NDJSON file under the audit directory after explicit confirmation in a modal dialog.
 
 After purge, Hakobi writes a single marker entry to a fresh log file:
 
 ```json
 {
   "timestamp": "2026-05-06T08:30:00.000Z",
-  "ruleId": "—",
-  "ruleName": "—",
+  "ruleId": "00000000-0000-0000-0000-000000000000",
+  "ruleName": "Hakobi audit purge",
   "direction": "import",
-  "operation": "summary",
-  "decision": "ok",
-  "durationMs": 0
+  "operation": "skipped",
+  "decision": "purged-by-user"
 }
 ```
 
-This is intentionally a no-op-shaped marker that an external monitoring tool can recognize as "purge happened" without leaking that the user purged the log content.
+The `purged-by-user` decision is written only by the purge and never by a rule run, so an external monitoring tool can recognize "purge happened". The marker carries no file or note content.
 
 ## Cross-plugin readability
 

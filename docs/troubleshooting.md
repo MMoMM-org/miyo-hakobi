@@ -6,12 +6,12 @@ The most common issues, in roughly the order people hit them.
 
 99% of the time: the per-device toggle is off.
 
-Open **Settings → Hakobi → Import** (or **Export**). The leftmost column of every rule row is a toggle. If it's visually subdued / off, the rule is disabled on this device — the scheduler will not start a timer for it. Newly-Synced rules from another device default to **off** on each new device. This is intentional — see [Per-device enablement](per-device.md).
+Open **Settings → MiYo Hakobi → Import rules** (or **Export rules**). Every rule row has an **Enabled on this device** toggle, and the entry on the main page reads `N rules, K off` when some are off. If the toggle is off, the rule is disabled on this device — the scheduler will not start a timer for it. Newly-Synced rules from another device default to **off** on each new device. This is intentional — see [Per-device enablement](per-device.md).
 
 If the toggle is on and the rule still doesn't run:
 
-- **Open the audit log** (`Show audit log` button on the General subtab). If the file doesn't exist yet, the rule has never executed — likely a scope-validation issue at run time. Check the run-summary entries: `decision: rejected, reason: scope` means the runtime validator refused the rule (vault renamed, source path no longer exists, etc.).
-- **Check the status bar.** The kanji 運 turns the error color and shows a sticky tooltip after a failure. Click it once to clear the marker AND open the General subtab.
+- **Open the audit log** (`Show audit log` button in the **Audit log** group). If the file doesn't exist yet, the rule has never executed — likely a scope-validation issue at run time. Check the run-summary entries: `decision: rejected, reason: scope` means the runtime validator refused the rule (vault renamed, source path no longer exists, etc.).
+- **Check the status bar.** The kanji 運 turns the error color and shows a sticky tooltip after a failure. Click it once to clear the marker AND open Hakobi settings.
 
 ## "Show audit log" doesn't open the file
 
@@ -33,7 +33,7 @@ A few possibilities, all visible in the audit log with a specific `errorCode`:
 
 | `errorCode` | Cause | Fix |
 |------|-------|-----|
-| `io-timeout` | Per-file IO didn't complete within `perFileTimeoutMs` (default 10s). Most often: a cloud-sync placeholder that hasn't materialized yet. | Wait — the next tick usually picks it up. For consistently slow paths, raise `perFileTimeoutMs` on the General subtab. |
+| `io-timeout` | Per-file IO didn't complete within `perFileTimeoutMs` (default 10s). Most often: a cloud-sync placeholder that hasn't materialized yet. | Wait — the next tick usually picks it up. For consistently slow paths, raise **Per-file IO timeout (seconds)** on the settings main page. |
 | `housekeeping-file` | Filename is in the OS-housekeeping skip list (`.DS_Store`, `Thumbs.db`, `desktop.ini`, `.localized`). | This is by design. There is no way to opt these in. |
 | `sanitization` | Filename contains NUL bytes, `..` segments, or reduces to empty after stripping control chars. | Rename the source file. |
 | `not-stable-yet` | The source file's `mtime` is still changing — another agent is writing to it. Hakobi waits for `stabilityCheckMs` of mtime quiet before picking it up. | Wait for the writing agent to finish. The next tick picks it up. |
@@ -67,7 +67,7 @@ If a previous run of the same rule is still in flight, "Run now" is no-op'd and 
 
 ## I deleted a rule but its audit-log entries are still there
 
-By design. The audit log is append-only; deleting a rule does **not** retroactively delete its entries. If you want a clean slate, click **Purge audit log now** on the General subtab.
+By design. The audit log is append-only; deleting a rule does **not** retroactively delete its entries. If you want a clean slate, click **Purge audit log now** in the **Audit log** group.
 
 ## My rule's source path doesn't exist anymore
 
@@ -82,7 +82,7 @@ Settings changes take effect immediately for the **next** tick — they are not 
 The status bar item only appears once Hakobi's `onload` has completed. If Obsidian is in the middle of starting up, you may not see it for a second or two. If it stays missing for longer than ~10 seconds:
 
 1. Toggle the plugin off and on in Settings → Community Plugins.
-2. Open the developer console (`Cmd+Option+I` on macOS, `Ctrl+Shift+I` on Windows and Linux), enable the **Verbose** level in the **Default levels** dropdown, and look for `[Hakobi]` log lines or red errors. Load lines are written at the debug level, so they stay hidden without **Verbose**. For per-run detail, also turn on **Debug logging** in the General subtab. See [Debug Logging](debug-logging.md).
+2. Open the developer console (`Cmd+Option+I` on macOS, `Ctrl+Shift+I` on Windows and Linux), enable the **Verbose** level in the **Default levels** dropdown, and look for `[Hakobi]` log lines or red errors. Load lines are written at the debug level, so they stay hidden without **Verbose**. For per-run detail, also turn on **Debug logging** in the **Developer** group. See [Debug Logging](debug-logging.md).
 3. If you see a stack trace, [open an issue](https://github.com/MMoMM-org/miyo-hakobi/issues) with the trace.
 
 ## Where do I report bugs?
