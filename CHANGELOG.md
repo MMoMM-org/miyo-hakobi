@@ -1,3 +1,9 @@
+## [0.4.4](https://github.com/MMoMM-org/miyo-hakobi/compare/0.4.3...0.4.4) (2026-12-01)
+
+### Bug Fixes
+
+* **ui:** build editor and modal elements with createEl helpers ([#46](https://github.com/MMoMM-org/miyo-hakobi/issues/46)) ([#47](https://github.com/MMoMM-org/miyo-hakobi/issues/47)) ([dd45785](https://github.com/MMoMM-org/miyo-hakobi/commit/dd45785b1ed6675bbbf349093644c2f846e03e31))
+
 ## [0.4.3](https://github.com/MMoMM-org/miyo-hakobi/compare/0.4.2...0.4.3) (2026-11-30)
 
 ### Bug Fixes
