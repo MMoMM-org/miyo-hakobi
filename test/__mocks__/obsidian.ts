@@ -390,10 +390,17 @@ export function augmentEl(el: HTMLElement): HTMLElement {
 		return child;
 	};
 
-	any["createDiv"] = (opts?: { cls?: string; text?: string }): HTMLElement => {
+	any["createDiv"] = (opts?: {
+		cls?: string;
+		text?: string;
+		attr?: Record<string, string>;
+	}): HTMLElement => {
 		const div = augmentEl(document.createElement("div"));
 		if (opts?.cls) div.className = opts.cls;
 		if (opts?.text) div.textContent = opts.text;
+		if (opts?.attr) {
+			for (const [k, v] of Object.entries(opts.attr)) div.setAttribute(k, v);
+		}
 		el.appendChild(div);
 		return div;
 	};

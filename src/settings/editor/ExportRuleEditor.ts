@@ -164,9 +164,11 @@ export class ExportRuleEditor {
 		let saveBtn: HTMLButtonElement | null = null;
 
 		// Error block shared in format and data-role with ImportRuleEditor.
-		const errorDiv = containerEl.ownerDocument.createElement("div");
-		errorDiv.setAttribute("data-role", "scope-error");
-		errorDiv.classList.add("hakobi-editor-error");
+		// Created early so evaluate() can reference it; step 10 moves it into place.
+		const errorDiv = containerEl.createDiv({
+			cls: "hakobi-editor-error",
+			attr: { "data-role": "scope-error" },
+		});
 
 		// -----------------------------------------------------------------------
 		// Helper: build the candidate rule object and validate it. Returns the

@@ -44,29 +44,24 @@ export class ConfirmModal extends Modal {
 	onOpen(): void {
 		this.contentEl.empty();
 
-		const p = this.contentEl.ownerDocument.createElement("p");
-		p.textContent = this.message;
-		this.contentEl.appendChild(p);
+		this.contentEl.createEl("p", { text: this.message });
 
-		const row = this.contentEl.ownerDocument.createElement("div");
-		this.contentEl.appendChild(row);
+		const row = this.contentEl.createDiv();
 
-		const confirmBtn = this.contentEl.ownerDocument.createElement("button");
-		confirmBtn.textContent = this.confirmLabel;
-		confirmBtn.classList.add("mod-warning");
+		const confirmBtn = row.createEl("button", {
+			text: this.confirmLabel,
+			cls: "mod-warning",
+		});
 		confirmBtn.addEventListener("click", () => {
 			this.resolve(true);
 			this.close();
 		});
-		row.appendChild(confirmBtn);
 
-		const cancelBtn = this.contentEl.ownerDocument.createElement("button");
-		cancelBtn.textContent = "Cancel";
+		const cancelBtn = row.createEl("button", { text: "Cancel" });
 		cancelBtn.addEventListener("click", () => {
 			this.resolve(false);
 			this.close();
 		});
-		row.appendChild(cancelBtn);
 	}
 
 	onClose(): void {
