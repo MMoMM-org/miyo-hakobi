@@ -153,10 +153,12 @@ export class ImportRuleEditor {
 			existingRule !== null ? stateFromRule(existingRule) : emptyState();
 
 		// Error display element — lives below the form, above the action buttons.
-		// We create it early so validation can reference it.
-		const errorDiv = containerEl.ownerDocument.createElement("div");
-		errorDiv.setAttribute("data-role", "scope-error");
-		errorDiv.classList.add("hakobi-editor-error");
+		// We create it early so validation can reference it; the appendChild
+		// below moves it into place once the form fields exist.
+		const errorDiv = containerEl.createDiv({
+			cls: "hakobi-editor-error",
+			attr: { "data-role": "scope-error" },
+		});
 
 		let saveBtn: HTMLButtonElement | null = null;
 
@@ -364,8 +366,9 @@ export class ImportRuleEditor {
 		containerEl.appendChild(errorDiv);
 
 		// --- Action buttons: Save + Cancel ---
-		const actionsEl = containerEl.ownerDocument.createElement("div");
-		actionsEl.setAttribute("data-role", "editor-actions");
+		const actionsEl = containerEl.createDiv({
+			attr: { "data-role": "editor-actions" },
+		});
 
 		// Save button
 		const saveSetting = new Setting(actionsEl)
@@ -387,8 +390,6 @@ export class ImportRuleEditor {
 				onDone(undefined);
 			});
 		});
-
-		containerEl.appendChild(actionsEl);
 
 		// Run initial validation (needed for edit mode where fields are pre-filled)
 		revalidate();
