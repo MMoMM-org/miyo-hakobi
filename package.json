@@ -50,6 +50,11 @@
 	"peerDependencies": {
 		"obsidian": ">=1.13.1"
 	},
+	"overrides": {
+		"eslint-plugin-n": {
+			"minimatch": "^11.0.13"
+		}
+	},
 	"browserslist": [
 		"chrome 124"
 	]
