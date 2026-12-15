@@ -1,3 +1,9 @@
+## [0.4.5](https://github.com/MMoMM-org/miyo-hakobi/compare/0.4.4...0.4.5) (2026-12-15)
+
+### Bug Fixes
+
+* **deps:** bump vulnerable transitive minimatch to 11.0.13 ([#62](https://github.com/MMoMM-org/miyo-hakobi/issues/62)) ([681c1cd](https://github.com/MMoMM-org/miyo-hakobi/commit/681c1cd752a38aafc18ea7bb1136d08e84b96133)), closes [#135](https://github.com/MMoMM-org/miyo-hakobi/issues/135) [#134](https://github.com/MMoMM-org/miyo-hakobi/issues/134)
+
 ## [0.4.4](https://github.com/MMoMM-org/miyo-hakobi/compare/0.4.3...0.4.4) (2026-12-01)
 
 ### Bug Fixes
