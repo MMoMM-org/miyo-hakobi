@@ -41,7 +41,7 @@
 		"semantic-release": "^25.0.9",
 		"stylelint": "18.2.0",
 		"stylelint-no-unsupported-browser-features": "8.1.1",
-		"tslib": "2.4.0",
+		"tslib": "2.9.1",
 		"typescript": "^5.8.3",
 		"typescript-eslint": "8.74.0",
 		"vite-node": "6.0.0",
