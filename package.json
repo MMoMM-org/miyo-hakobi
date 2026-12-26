@@ -34,7 +34,7 @@
 		"esbuild": "0.25.5",
 		"eslint": "9.39.4",
 		"eslint-plugin-obsidianmd": "0.6.0",
-		"globals": "14.0.0",
+		"globals": "17.15.0",
 		"jiti": "2.6.1",
 		"jsdom": "^31.3.0",
 		"obsidian": "1.14.4",
